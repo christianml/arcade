@@ -19,6 +19,9 @@ Exec=$DIR/pi/start.sh
 X-GNOME-Autostart-enabled=true
 DESK
 
+echo "Adding the ARCADE icon to the desktop..."
+bash "$DIR/pi/shortcuts.sh"
+
 echo "Keeping the screen from going to sleep..."
 sudo raspi-config nonint do_blanking 1 || true
 
