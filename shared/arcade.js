@@ -215,7 +215,8 @@
         acc -= STEP;
       }
       draw();
-      if (!Arcade.isMenu && holdStart > 20 && canvas) drawExitBar(canvas.getContext('2d'));
+      const cv = canvas || document.querySelector('canvas');
+      if (!Arcade.isMenu && holdStart > 20 && cv) drawExitBar(cv.getContext('2d'));
       requestAnimationFrame(frame);
     }
     fontPromise.finally(() => requestAnimationFrame((t) => { last = t; frame(t); }));
@@ -252,6 +253,9 @@
   const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
   class InitialsEntry {
     constructor() { this.slots = [0, 0, 0]; this.i = 0; this.done = false; this.repeat = 0; }
+    /** the three characters, for games that draw with their own font */
+    get letters() { return this.slots.map((c) => CHARS[c]); }
+    get cursor() { return this.i; }
     get name() { return this.slots.map((c) => CHARS[c]).join('').trimEnd() || '???'; }
     update() {
       if (this.done) return;

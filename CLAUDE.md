@@ -18,7 +18,8 @@ plainly, and never leave the menu or a game broken on `main`.
 ## The kit (`shared/arcade.js`)
 
 - `Arcade.screen(320, 180)` makes a crisp 16:9 pixel canvas (default size;
-  other sizes are fine if the game needs it, keep 16:9).
+  other sizes are fine if the game needs it). Vertical 9:16 games (like
+  FULLCHARGED at 180x320) are fine too: they show centered, arcade-style.
 - `Arcade.loop(update, draw)`: update runs at a fixed 60/s, input is read for you.
 - `Arcade.input.down/pressed/released(name)`, `axisX()`, `axisY()`.
   Names: `up down left right a b x y start coin`. **Use only these.**
@@ -41,6 +42,13 @@ plainly, and never leave the menu or a game broken on `main`.
 - **Content:** C4 Energy client games may use C4 branding as Christian
   directs. Don't add real people's likenesses unless he says the rights are
   cleared.
+
+## Converting an existing game
+
+Keep the original game's code and art; swap only the input, screen size,
+score saving and the end-of-game flow. Example: `games/fullcharged/` was
+converted from a phone game (touch → stick and buttons, initials + high
+score table added, game loop driven by `Arcade.loop`).
 
 ## Before pushing
 

@@ -1,6 +1,14 @@
 {
   "games": [
     {
+      "id": "fullcharged",
+      "title": "FULLCHARGED",
+      "tagline": "Run it in. Grab the C4. Hurdle everything.",
+      "path": "games/fullcharged/",
+      "color": "#ffd200",
+      "thumb": "thumb.png"
+    },
+    {
       "id": "coin-dash",
       "title": "COIN DASH",
       "tagline": "Starter demo. Grab coins, dodge blocks.",
