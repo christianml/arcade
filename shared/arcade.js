@@ -54,11 +54,17 @@
 
   const keyState = {};          // button -> held by keyboard
   const keyTap = {};            // catches taps shorter than one frame
+  const blocked = {};           // buttons still held from the previous screen
+  let frames = 0;
   let prev = {}, cur = {};      // per-frame snapshots
 
   window.addEventListener('keydown', (e) => {
     const b = keyMap[e.code];
-    if (b) { keyState[b] = true; keyTap[b] = true; e.preventDefault(); }
+    if (!b) return;
+    e.preventDefault();
+    // a key already held when this page opened: ignore it until it's let go
+    if (e.repeat && !keyState[b]) blocked[b] = true;
+    keyState[b] = true; keyTap[b] = true;
   });
   window.addEventListener('keyup', (e) => {
     const b = keyMap[e.code];
@@ -104,6 +110,14 @@
         keyTap[b] = false;
       }
       readPads(s);
+      // anything held as the page opens is left over from the last screen
+      // (e.g. holding START to exit a game): ignore it until released
+      frames++;
+      for (const b of BUTTONS) {
+        if (frames < 20 && s[b]) blocked[b] = true;
+        if (!s[b] && !keyState[b]) blocked[b] = false;
+        if (blocked[b]) delete s[b];
+      }
       cur = s;
     },
     down: (b) => !!cur[b],
