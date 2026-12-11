@@ -66,6 +66,15 @@
     if (e.repeat && !keyState[b]) blocked[b] = true;
     keyState[b] = true; keyTap[b] = true;
   });
+  // Q key (keyboard only): in a game -> back to menu; in the menu -> close the arcade
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyQ' || e.repeat) return;
+    if (!window.Arcade) return;
+    if (Arcade.isMenu) {
+      fetch('/__quit').catch(() => {});
+      setTimeout(() => window.close(), 300);
+    } else goToMenu();
+  });
   window.addEventListener('keyup', (e) => {
     const b = keyMap[e.code];
     if (b) { keyState[b] = false; e.preventDefault(); }

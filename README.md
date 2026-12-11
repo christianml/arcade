@@ -38,8 +38,8 @@ The Pi now boots straight into the arcade.
 
 - **New games:** just reboot the Pi. It downloads the newest games on startup.
   Or, in Terminal: `bash ~/arcade/pi/update.sh`
-- **Back to the menu from a game:** hold START for about 1.5 seconds.
-- **Leave the arcade (to use the Pi normally):** press Alt+F4 on a keyboard.
+- **Back to the menu from a game:** hold START for about 1.5 seconds, or press Q on a keyboard.
+- **Leave the arcade (to use the Pi normally):** press Q in the menu (Alt+F4 also works).
 - **Start the arcade again without rebooting:** `bash ~/arcade/pi/start.sh`
 - **Stop booting into the arcade:** `bash ~/arcade/pi/disable-autostart.sh`
 

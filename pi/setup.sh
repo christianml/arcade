@@ -24,4 +24,4 @@ sudo raspi-config nonint do_blanking 1 || true
 
 echo ""
 echo "Done! Reboot to start the arcade:   sudo reboot"
-echo "To leave the arcade, press Alt+F4 on a keyboard."
+echo "To leave the arcade, press Q in the menu."
