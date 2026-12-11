@@ -1,0 +1,19 @@
+{
+  "games": [
+    {
+      "id": "coin-dash",
+      "title": "COIN DASH",
+      "tagline": "Starter demo. Grab coins, dodge blocks.",
+      "path": "games/coin-dash/",
+      "color": "#ffcc00"
+    }
+  ],
+  "tools": [
+    {
+      "title": "BUTTON TEST",
+      "tagline": "Check your stick and buttons",
+      "path": "tools/input-test.html",
+      "color": "#3ddc97"
+    }
+  ]
+}

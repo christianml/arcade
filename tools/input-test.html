@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BUTTON TEST</title>
+<style>
+  @font-face { font-family: PS2P; src: url(../shared/fonts/PressStart2P.woff2) format('woff2'); }
+  html, body { margin:0; height:100%; background:#07060d; color:#f4f1ff; font-family:PS2P, monospace; cursor:none; }
+  .wrap { max-width:1100px; margin:0 auto; padding:5vh 4vw; }
+  h1 { font-size:28px; color:#3ddc97; margin:0 0 4vh; }
+  .pad { display:flex; gap:60px; align-items:center; margin-bottom:5vh; }
+  .stick { display:grid; grid-template-columns:repeat(3,56px); grid-template-rows:repeat(3,56px); gap:6px; }
+  .b { border:3px solid #2b2645; display:flex; align-items:center; justify-content:center; font-size:12px; color:#6f6a8a; }
+  .b.on { background:#ffe14d; color:#000; border-color:#ffe14d; box-shadow:0 0 24px #ffe14d; }
+  .btns { display:grid; grid-template-columns:repeat(4,84px); gap:14px; }
+  .btns .b { height:84px; border-radius:50%; }
+  .sys { display:flex; flex-direction:column; gap:14px; }
+  .sys .b { width:120px; height:48px; }
+  .info { font-size:11px; line-height:2.1; color:#9a94bd; }
+  .info b { color:#fff; font-weight:normal; }
+  .wiz { font-size:18px; color:#ffe14d; min-height:40px; margin-bottom:3vh; line-height:1.6; }
+</style>
+</head>
+<body data-menu="../">
+<div class="wrap">
+  <h1>BUTTON TEST</h1>
+  <div class="wiz" id="wiz"></div>
+  <div class="pad">
+    <div class="stick">
+      <div></div><div class="b" data-b="up">UP</div><div></div>
+      <div class="b" data-b="left">L</div><div></div><div class="b" data-b="right">R</div>
+      <div></div><div class="b" data-b="down">DN</div><div></div>
+    </div>
+    <div class="btns">
+      <div class="b" data-b="a">A</div><div class="b" data-b="b">B</div>
+      <div class="b" data-b="x">X</div><div class="b" data-b="y">Y</div>
+    </div>
+    <div class="sys">
+      <div class="b" data-b="start">START</div>
+      <div class="b" data-b="coin">COIN</div>
+    </div>
+  </div>
+  <div class="info" id="info"></div>
+  <div class="info">
+    Press <b>M</b> on a keyboard, or hold <b>COIN</b> for 2 seconds, to set up your buttons.<br>
+    Hold <b>START</b> to go back to the menu.
+  </div>
+</div>
+<script src="../shared/arcade.js"></script>
+<script>
+const I = Arcade.input;
+const els = [...document.querySelectorAll('[data-b]')];
+const info = document.getElementById('info');
+const wiz = document.getElementById('wiz');
+
+// ---- mapping wizard: press each button when asked ----
+const ORDER = ['a', 'b', 'x', 'y', 'start', 'coin'];
+let wizard = null, coinHold = 0, prevRaw = new Set();
+
+function rawPressed() {
+  const s = new Set();
+  for (const p of navigator.getGamepads ? navigator.getGamepads() : []) {
+    if (p) p.buttons.forEach((b, i) => { if (b.pressed) s.add(i); });
+  }
+  return s;
+}
+function startWizard() {
+  wizard = { step: 0, map: {}, wait: 20 };
+  Arcade.sound.blip(900);
+}
+window.addEventListener('keydown', e => { if (e.code === 'KeyM' && !wizard) startWizard(); });
+
+Arcade.loop(() => {
+  const raw = rawPressed();
+  if (wizard) {
+    if (wizard.wait > 0) wizard.wait--;
+    else for (const i of raw) {
+      if (!prevRaw.has(i) && !Object.values(wizard.map).includes(ORDER[wizard.step]) && !(i in wizard.map)) {
+        wizard.map[i] = ORDER[wizard.step]; wizard.step++; wizard.wait = 10; Arcade.sound.blip(1200);
+        break;
+      }
+    }
+    if (wizard.step >= ORDER.length) {
+      // keep the d-pad entries so sticks reported as buttons still work
+      I.setPadMap(Object.assign({ 12: 'up', 13: 'down', 14: 'left', 15: 'right' }, wizard.map));
+      wizard = null; Arcade.sound.coin();
+      wiz.textContent = 'SAVED! TRY YOUR BUTTONS.';
+      setTimeout(() => { if (!wizard) wiz.textContent = ''; }, 3000);
+    }
+  } else {
+    coinHold = I.down('coin') ? coinHold + 1 : 0;
+    if (coinHold === 120) startWizard();
+  }
+  prevRaw = raw;
+}, () => {
+  if (wizard) wiz.textContent = 'PRESS THE BUTTON FOR:  ' + ORDER[wizard.step].toUpperCase();
+  for (const el of els) el.classList.toggle('on', I.down(el.dataset.b));
+  const pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean);
+  info.innerHTML = pads.length
+    ? pads.map(p => `<b>${p.id.slice(0, 60)}</b><br>buttons held: <b>${p.buttons.map((b, i) => b.pressed ? i : null).filter(v => v !== null).join(' ') || '-'}</b>
+        &nbsp; axes: <b>${p.axes.map(a => a.toFixed(1)).join(' ')}</b>`).join('<br>')
+    : 'No controller detected yet. Plug it in and press any button. Keyboard works too.';
+});
+</script>
+</body>
+</html>

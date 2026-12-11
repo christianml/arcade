@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARCADE</title>
+<style>
+  @font-face { font-family: PS2P; src: url(shared/fonts/PressStart2P.woff2) format('woff2'); }
+  :root { --bg:#07060d; --ink:#f4f1ff; --dim:#6f6a8a; --hi:#ffe14d; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:PS2P, monospace; cursor:none; overflow:hidden; }
+  body::after { /* scanlines */
+    content:""; position:fixed; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 2px, transparent 2px 4px);
+  }
+  .wrap { height:100%; display:flex; flex-direction:column; padding:4vh 5vw 3vh; }
+  header { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:4vh; }
+  h1 { margin:0; font-size:clamp(28px,4.4vw,72px); letter-spacing:.06em;
+       background:linear-gradient(180deg,#fff 0 45%,#ff5ea8 46% 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+       filter:drop-shadow(0 0 18px rgba(255,94,168,.45)); }
+  .coin { font-size:clamp(10px,1.1vw,18px); color:var(--hi); animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  .grid { flex:1; display:grid; grid-template-columns:repeat(3,1fr); gap:2.4vw; align-content:start; align-items:start; overflow:hidden; }
+  .tile { position:relative; border:4px solid #1f1b33; background:#110f1d; padding:0; display:flex; flex-direction:column;
+          transition:transform .12s, border-color .12s, box-shadow .12s; min-height:0; }
+  .art { aspect-ratio:16/9; background:var(--c,#333) center/cover no-repeat; image-rendering:pixelated;
+         display:flex; align-items:center; justify-content:center; font-size:clamp(20px,3vw,52px); color:rgba(0,0,0,.55); }
+  .meta { padding:1.1vw 1.1vw 1.3vw; }
+  .meta .t { font-size:clamp(10px,1.15vw,20px); line-height:1.4; }
+  .meta .s { font-size:clamp(7px,.7vw,12px); color:var(--dim); margin-top:.6vw; line-height:1.6; }
+  .meta .hs { font-size:clamp(7px,.7vw,12px); color:var(--hi); margin-top:.6vw; }
+  .tile.sel { border-color:var(--c,#fff); transform:translateY(-6px) scale(1.03);
+              box-shadow:0 0 0 4px #000, 0 0 40px 4px color-mix(in srgb, var(--c,#fff) 60%, transparent); }
+  .tile.sel .t::before { content:"▶ "; color:var(--hi); }
+  .tile.tool .art { aspect-ratio:auto; height:5vw; font-size:clamp(10px,1.2vw,20px); color:#000; }
+  footer { display:flex; gap:3vw; justify-content:center; font-size:clamp(7px,.75vw,13px); color:var(--dim); padding-top:2vh; }
+  footer b { color:var(--ink); font-weight:normal; }
+  .empty { color:var(--dim); font-size:14px; line-height:2; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ARCADE</h1>
+    <div class="coin">INSERT COIN</div>
+  </header>
+  <div class="grid" id="grid"></div>
+  <footer>
+    <span><b>STICK</b> CHOOSE</span>
+    <span><b>A / START</b> PLAY</span>
+    <span><b>HOLD START</b> IN A GAME TO COME BACK</span>
+  </footer>
+</div>
+
+<script src="shared/arcade.js"></script>
+<script>
+Arcade.isMenu = true;
+const grid = document.getElementById('grid');
+let items = [], sel = 0, cols = 3;
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function load() {
+  let data = { games: [], tools: [] };
+  try { data = await (await fetch('games.json', { cache: 'no-store' })).json(); }
+  catch (e) { grid.innerHTML = '<div class="empty">Could not read games.json</div>'; return; }
+  items = [...(data.games || []), ...(data.tools || []).map(t => ({ ...t, tool: true }))];
+  grid.innerHTML = items.map((g, i) => {
+    const best = g.tool ? 0 : Arcade.scores.best(g.id);
+    const initials = esc(g.title).split(/\s+/).map(w => w[0]).join('').slice(0, 3);
+    const art = g.thumb ? `style="background-image:url('${esc(g.path + g.thumb)}')"` : '';
+    return `<div class="tile ${g.tool ? 'tool' : ''}" style="--c:${esc(g.color || '#7a5cff')}" data-i="${i}">
+      <div class="art" ${art}>${g.thumb ? '' : initials}</div>
+      <div class="meta">
+        <div class="t">${esc(g.title)}</div>
+        ${g.tagline ? `<div class="s">${esc(g.tagline)}</div>` : ''}
+        ${best ? `<div class="hs">HI ${best}</div>` : ''}
+      </div></div>`;
+  }).join('');
+  sel = Math.min(Number(sessionStorage.getItem('arcade.sel') || 0), items.length - 1);
+  paint();
+}
+
+function paint() {
+  [...grid.children].forEach((el, i) => el.classList.toggle('sel', i === sel));
+  const el = grid.children[sel];
+  if (el) el.scrollIntoView({ block: 'nearest' });
+}
+
+function move(d) {
+  if (!items.length) return;
+  sel = (sel + d + items.length) % items.length;
+  Arcade.sound.blip(700);
+  paint();
+}
+
+function launch() {
+  const g = items[sel]; if (!g) return;
+  sessionStorage.setItem('arcade.sel', sel);
+  Arcade.sound.coin();
+  setTimeout(() => { location.href = g.path; }, 250);
+}
+
+let repeat = 0;
+Arcade.loop(() => {
+  const I = Arcade.input;
+  const dx = I.axisX(), dy = I.axisY();
+  if (dx || dy) {
+    if (repeat === 0 || (repeat > 20 && repeat % 8 === 0)) {
+      if (dx) move(dx); else move(dy * cols);
+    }
+    repeat++;
+  } else repeat = 0;
+  if (I.pressed('a') || I.pressed('start')) launch();
+}, () => {});
+
+load();
+</script>
+</body>
+</html>

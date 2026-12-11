@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COIN DASH</title>
+</head>
+<body>
+<script src="../../shared/arcade.js"></script>
+<script>
+/* ==========================================================================
+   COIN DASH — the starter game. Copy this folder to begin a new game.
+   It shows the full arcade flow every game should have:
+     TITLE (attract) -> PLAY -> GAME OVER -> ENTER INITIALS -> HIGH SCORES
+   ========================================================================== */
+const GAME_ID = 'coin-dash';          // must match "id" in games.json
+const W = 320, H = 180;
+const ctx = Arcade.screen(W, H);
+const { input: I, text, sound } = Arcade;
+
+const COLORS = { bg: '#14102a', floor: '#221a44', player: '#4de1ff', coin: '#ffcc00', block: '#ff4d6d', ink: '#f4f1ff', dim: '#7c74a8' };
+
+let state = 'title';   // title | play | over | initials | scores
+let t = 0;             // frames in current state
+let player, coins, blocks, score, spawnTimer, speed, entry, lastRank;
+
+function setState(s) { state = s; t = 0; }
+
+function newGame() {
+  player = { x: W / 2 - 5, y: H - 30, w: 10, h: 10, vx: 0, vy: 0 };
+  coins = []; blocks = [];
+  score = 0; spawnTimer = 0; speed = 0.8;
+  for (let i = 0; i < 3; i++) addCoin();
+  setState('play');
+}
+
+function addCoin() { coins.push({ x: 16 + Math.random() * (W - 40), y: 30 + Math.random() * (H - 60), w: 8, h: 8 }); }
+function hits(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
+
+// ---------------------------------------------------------------- UPDATE
+function update() {
+  t++;
+  if (state === 'title') {
+    if (I.pressed('start') || I.pressed('a') || I.pressed('coin')) { sound.coin(); newGame(); }
+    if (t > 60 * 8) setState('scores');            // attract mode: show scores
+  }
+  else if (state === 'scores') {
+    if (I.anyPressed() || t > 60 * 6) setState('title');
+  }
+  else if (state === 'play') {
+    const SPD = 1.6;
+    player.x = Math.max(0, Math.min(W - player.w, player.x + I.axisX() * SPD));
+    player.y = Math.max(14, Math.min(H - player.h, player.y + I.axisY() * SPD));
+
+    for (let i = coins.length - 1; i >= 0; i--) {
+      if (hits(player, coins[i])) { coins.splice(i, 1); score += 10; sound.coin(); addCoin(); speed += 0.03; }
+    }
+    if (--spawnTimer <= 0) {
+      blocks.push({ x: Math.random() * (W - 12), y: -12, w: 12, h: 12, vy: speed + Math.random() * speed });
+      spawnTimer = Math.max(12, 50 - score / 10);
+    }
+    for (const b of blocks) b.y += b.vy;
+    blocks = blocks.filter(b => b.y < H);
+    if (blocks.some(b => hits(player, b))) { sound.hit(); setState('over'); }
+  }
+  else if (state === 'over') {
+    if (t > 90 && (I.anyPressed() || t > 60 * 4)) {
+      if (Arcade.scores.isHigh(GAME_ID, score)) { entry = new Arcade.InitialsEntry(); setState('initials'); }
+      else setState('scores');
+    }
+  }
+  else if (state === 'initials') {
+    entry.update();
+    if (entry.done) { Arcade.scores.add(GAME_ID, entry.name, score); lastRank = entry.name + score; setState('scores'); }
+  }
+}
+
+// ------------------------------------------------------------------ DRAW
+function draw() {
+  ctx.fillStyle = COLORS.bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = COLORS.floor;
+  for (let y = 0; y < H; y += 12) for (let x = (y / 12) % 2 * 12; x < W; x += 24) ctx.fillRect(x, y, 12, 12);
+
+  if (state === 'title') {
+    text(ctx, 'COIN DASH', W / 2, 44, { size: 24, align: 'center', color: COLORS.coin, shadow: '#000' });
+    text(ctx, 'HI ' + Arcade.scores.best(GAME_ID), W / 2, 84, { align: 'center', color: COLORS.ink });
+    if (Math.floor(t / 30) % 2) text(ctx, 'PRESS START', W / 2, 120, { align: 'center', color: COLORS.ink, shadow: '#000' });
+    text(ctx, 'STICK MOVE  -  GRAB COINS  -  DODGE', W / 2, 160, { align: 'center', color: COLORS.dim });
+  }
+  else if (state === 'scores') {
+    text(ctx, 'HIGH SCORES', W / 2, 14, { size: 16, align: 'center', color: COLORS.coin, shadow: '#000' });
+    const list = Arcade.scores.list(GAME_ID);
+    if (!list.length) text(ctx, 'NO SCORES YET', W / 2, 80, { align: 'center', color: COLORS.dim });
+    list.forEach((e, i) => {
+      const me = lastRank === e.name + e.score;
+      const col = me && Math.floor(t / 10) % 2 ? COLORS.coin : COLORS.ink;
+      const y = 42 + i * 12;
+      text(ctx, String(i + 1).padStart(2, ' ') + '.', 92, y, { color: COLORS.dim });
+      text(ctx, e.name, 124, y, { color: col });
+      text(ctx, String(e.score).padStart(6, ' '), 228, y, { align: 'right', color: col });
+    });
+  }
+  else {
+    // the playfield (also visible behind game over / initials)
+    for (const c of coins) {
+      const bob = Math.sin((t + c.x) / 8) > 0 ? 0 : 1;
+      ctx.fillStyle = COLORS.coin; ctx.fillRect(c.x, c.y + bob, c.w, c.h);
+      ctx.fillStyle = '#fff6b0'; ctx.fillRect(c.x + 2, c.y + 2 + bob, 2, 4);
+    }
+    ctx.fillStyle = COLORS.block; for (const b of blocks) ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = COLORS.player; ctx.fillRect(player.x, player.y, player.w, player.h);
+    ctx.fillStyle = '#000'; ctx.fillRect(player.x + 2, player.y + 3, 2, 2); ctx.fillRect(player.x + 6, player.y + 3, 2, 2);
+
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, 0, W, 12);
+    text(ctx, 'SCORE ' + score, 4, 2, { color: COLORS.ink });
+    text(ctx, 'HI ' + Math.max(score, Arcade.scores.best(GAME_ID)), W - 4, 2, { align: 'right', color: COLORS.coin });
+
+    if (state === 'over' || state === 'initials') { ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(0, 0, W, H); }
+    if (state === 'over') text(ctx, 'GAME OVER', W / 2, 76, { size: 16, align: 'center', color: COLORS.block, shadow: '#000' });
+    if (state === 'initials') {
+      text(ctx, 'NEW HIGH SCORE!', W / 2, 40, { size: 16, align: 'center', color: COLORS.coin });
+      text(ctx, String(score), W / 2, 64, { align: 'center' });
+      entry.draw(ctx, W / 2, 96, { size: 16 });
+      text(ctx, 'UP/DOWN LETTER   A NEXT', W / 2, 150, { align: 'center', color: COLORS.dim });
+    }
+  }
+}
+
+Arcade.loop(update, draw);
+</script>
+</body>
+</html>
