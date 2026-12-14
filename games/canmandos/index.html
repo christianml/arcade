@@ -510,7 +510,7 @@ function spark(x, z, h, n, cols, spd = 2) {
   for (let i = 0; i < n && parts.length < 400; i++) parts.push({ x, z, h, vx: rnd(-spd, spd), vh: rnd(0, spd * 1.4), life: rint(12, 26), col: pick(cols), s: rint(1, 2), g: 0.15 });
 }
 function boom(x, z, r, fromBoss) {
-  SFX.boom(); shake = Math.max(shake, 8);
+  SFX.boom(); shake = Math.max(shake, 12);
   for (let i = 0; i < 26 && parts.length < 400; i++) parts.push({ x: x + rnd(-6, 6), z, h: rnd(2, 20), vx: rnd(-2.5, 2.5), vh: rnd(0.5, 4), life: rint(18, 40), col: pick(['#fff6a0', '#ffd200', '#ff8a00', '#ff3a1a', '#5a5a5a']), s: rint(2, 4), g: 0.12 });
   parts.push({ ring: true, x, z, h: 10, r: 2, max: r, life: 16 });
   if (fromBoss) { if (Math.abs(p.x - x) < r && Math.abs(p.z - z) < r * 0.4 && p.h < 20) hurtPlayer(3, true, x); return; }
@@ -528,7 +528,7 @@ function hitEnemy(e, dmg, knock, dir) {
   if (e.hp <= 0 || knock) {
     const ko = e.hp <= 0, big = e.type === 'bruiser';
     e.st = 'down'; e.t = 0; e.vx = dir * (ko ? (big ? 2.4 : 3.6) : (big ? 1.2 : 2)); e.vh = ko ? 3.6 : 2.6; e.h = Math.max(e.h, 1);
-    if (ko) { pop(e.x, e.z + 10, pick(KO_WORDS), pick(['#ffd200', '#5ff0ff', '#ff5aa0', '#7aff5a'])); shake = Math.max(shake, 4); }
+    if (ko) { pop(e.x, e.z + 10, pick(KO_WORDS), pick(['#ffd200', '#5ff0ff', '#ff5aa0', '#7aff5a'])); shake = Math.max(shake, 7); }
   }
   else { e.st = 'hurt'; e.t = 0; e.x += dir * 2; }
   return true;
@@ -557,7 +557,7 @@ function melee(x, z, h, face, reach, dmg, knock) {
   for (const e of enemies) { const dx = (e.x - x) * face; if (dx > -6 && dx < reach && Math.abs(e.z - z) < 9 && Math.abs(e.h - h) < 24) hit = hitEnemy(e, dmg, knock, face) || hit; }
   for (const q of props) { const w = q.type === 'car' ? 32 : 8, dx = (q.x - x) * face; if (q.hp > 0 && dx > -w && dx < reach + w && Math.abs(q.z - z) < 10) { hitProp(q, dmg); hit = true; } }
   if (boss && boss.hp > 0) { const dx = (boss.x - x) * face; if (dx > -60 && dx < reach + 58 && Math.abs(boss.z - z) < 16) { hitBoss(dmg); hit = true; } }
-  if (hit) { SFX.punch(); shake = Math.max(shake, 2); hitStop = 4; combo++; comboT = 90; bestCombo = Math.max(bestCombo, combo); if (combo >= 5 && combo % 5 === 0) addScore(combo * 20, x, z - 40); }
+  if (hit) { SFX.punch(); shake = Math.max(shake, 3); hitStop = 4; combo++; comboT = 90; bestCombo = Math.max(bestCombo, combo); if (combo >= 5 && combo % 5 === 0) addScore(combo * 20, x, z - 40); }
   return hit;
 }
 function hurtPlayer(dmg, knock, fromX) {
@@ -970,7 +970,7 @@ function drawHud() {
   }
 }
 function drawWorld() {
-  const sh = shake > 0 ? [Math.round(rnd(-shake, shake) * 0.5), Math.round(rnd(-shake, shake) * 0.5)] : [0, 0];
+  const sh = shake > 0 ? [Math.round(rnd(-shake, shake) * 0.6), Math.round(rnd(-shake, shake) * 0.6)] : [0, 0];
   ctx.save(); ctx.translate(sh[0], sh[1]);
   ctx.drawImage(BG, Math.round(camX), 0, W, H, 0, 0, W, H);
   drawFires();
@@ -1088,12 +1088,15 @@ function draw() {
 }
 
 // ---------------------------------------------------------------- start
-Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png'), loadImg('canmando-punch.png')]).then(([, heroArt, punchArt]) => {
+Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png'), loadImg('canmando-punch.png'), loadImg('city-bg.png')]).then(([, heroArt, punchArt, bgArt]) => {
   buildSprites();
   if (heroArt) { buildHeroFromArt(heroArt); MUZZLE.x = SPR.hero.shoot.tip[0]; MUZZLE.y = SPR.hero.shoot.tip[1]; }
   if (punchArt) buildPunchFromArt(punchArt);
   Object.assign(OBJ, { truck: buildTruck(), wheel: buildWheel(), car: buildCar(), barrel: buildBarrel(), crate: buildCrate(), trash: buildTrash(), can: buildCan(), grenade: buildGrenade(), bag: buildBag(), heli: buildHeli() });
   buildBackground();
+  if (bgArt) {           // Christian's painted background (city-bg.png, 1600x180) replaces the code-drawn one
+    BG = cnv(LW, H); BG.getContext('2d').drawImage(bgArt, 0, 0); FIRES.length = 0;
+  }
   camX = 0;
   Arcade.loop(update, draw);
 });
