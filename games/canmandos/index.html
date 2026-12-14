@@ -448,15 +448,25 @@ const ZONES = [
   { at: 1280, boss: true },
 ];
 const ETYPES = {
-  punk: { hp: 6, spd: 0.75, reach: 24, wind: 16, dmg: 2, pts: 100 },
-  chain: { hp: 8, spd: 0.6, reach: 40, wind: 22, dmg: 3, pts: 200 },
-  knife: { hp: 5, spd: 0.8, reach: 0, wind: 18, dmg: 2, pts: 150 },
-  bruiser: { hp: 22, spd: 0.55, reach: 28, wind: 26, dmg: 4, pts: 500 },
+  punk: { hp: 4, spd: 1.15, reach: 24, wind: 14, dmg: 2, pts: 100 },
+  chain: { hp: 6, spd: 0.95, reach: 40, wind: 18, dmg: 2, pts: 200 },
+  knife: { hp: 3, spd: 1.2, reach: 0, wind: 16, dmg: 2, pts: 150 },
+  bruiser: { hp: 14, spd: 0.85, reach: 28, wind: 22, dmg: 3, pts: 500 },
+};
+
+// ---------------------------------------------------------------- jokes
+const KO_WORDS = ['CANNED!', 'FIZZLED!', 'RECYCLED!', 'FLATTENED!', 'NO REFILLS!', 'DRAINED!', 'CRUSHED!', 'BURP!', 'EMPTY!', 'SHAKEN!'];
+const TAUNTS = {
+  punk: ['NICE CAN, BRO!', 'GET THE CAN!', 'I DRINK DECAF!', 'SHAKE HIM UP!', 'WHAT FLAVOR?'],
+  chain: ['RECYCLE HIM!', 'CRUSH THAT CAN!', 'NO CANS ALLOWED'],
+  knife: ['TIME FOR A REFILL', 'POP THE TOP!', 'PSST... CAN?'],
+  bruiser: ['I EAT CANS!', 'I CRUSH CANS ON MY HEAD', 'SUGAR CRASH TIME'],
 };
 
 // ---------------------------------------------------------------- game state
 let state = 'title', t = 0, gt = 0;     // t = frames in this state, gt = global frames
 let p, enemies, props, bolts, knives, grenades, bags, pickups, parts, pops, boss;
+let hitStop = 0, combo = 0, comboT = 0, bestCombo = 0;
 let camX, zoneI, zone, waveI, waveDelay, score, lives, timer, shake, goT, banner, entry, lastRank, checkpoint, contT, heli, clearT, bonus;
 function setState(s) { state = s; t = 0; }
 
@@ -466,7 +476,7 @@ function startLevel(fromX) {
   p = { x: fromX + 60, z: 148, h: 0, vh: 0, vx: 0, face: 1, hp: 16, st: 'idle', t: 0, fireT: 0, combo: 0, comboT: 0, cd: 0, inv: 90, charge: 0, gren: 3, hit: false, kicked: false };
   enemies = []; bolts = []; knives = []; grenades = []; bags = []; pickups = []; parts = []; pops = []; boss = null;
   props = PROPS0.filter((q) => q[1] > fromX + 20).map(([type, x, z]) => ({ type, x, z, hp: { car: 8, barrel: 3, crate: 2, trash: 1 }[type], flash: 0 }));
-  timer = 200 * 60; shake = 0; goT = 0; heli = null; clearT = 0; checkpoint = fromX;
+  timer = 150 * 60; shake = 0; goT = 0; heli = null; clearT = 0; checkpoint = fromX;
   const sec = SECTIONS.find((s) => fromX >= s.x && fromX < s.end) || SECTIONS[0];
   banner = { a: fromX === 0 ? 'LEVEL 1: THE CITY' : sec.name, b: fromX === 0 ? 'CLEAN UP THE STREETS' : 'CONTINUE!', t: 150 };
   setState('play');
@@ -515,7 +525,11 @@ function addScore(n, x, z) { score += n; if (x !== undefined) pop(x, z, '' + n, 
 function hitEnemy(e, dmg, knock, dir) {
   if (e.st === 'dead' || e.st === 'down' || e.st === 'getup') return false;
   e.hp -= dmg; e.flash = 6; e.face = -dir; spark(e.x, e.z, 30, 6, ['#fff', '#ffd200']);
-  if (e.hp <= 0 || knock) { e.st = 'down'; e.t = 0; e.vx = dir * (e.type === 'bruiser' ? 1.2 : 2); e.vh = 2.6; e.h = Math.max(e.h, 1); }
+  if (e.hp <= 0 || knock) {
+    const ko = e.hp <= 0, big = e.type === 'bruiser';
+    e.st = 'down'; e.t = 0; e.vx = dir * (ko ? (big ? 2.4 : 3.6) : (big ? 1.2 : 2)); e.vh = ko ? 3.6 : 2.6; e.h = Math.max(e.h, 1);
+    if (ko) { pop(e.x, e.z + 10, pick(KO_WORDS), pick(['#ffd200', '#5ff0ff', '#ff5aa0', '#7aff5a'])); shake = Math.max(shake, 4); }
+  }
   else { e.st = 'hurt'; e.t = 0; e.x += dir * 2; }
   return true;
 }
@@ -543,11 +557,12 @@ function melee(x, z, h, face, reach, dmg, knock) {
   for (const e of enemies) { const dx = (e.x - x) * face; if (dx > -6 && dx < reach && Math.abs(e.z - z) < 9 && Math.abs(e.h - h) < 24) hit = hitEnemy(e, dmg, knock, face) || hit; }
   for (const q of props) { const w = q.type === 'car' ? 32 : 8, dx = (q.x - x) * face; if (q.hp > 0 && dx > -w && dx < reach + w && Math.abs(q.z - z) < 10) { hitProp(q, dmg); hit = true; } }
   if (boss && boss.hp > 0) { const dx = (boss.x - x) * face; if (dx > -60 && dx < reach + 58 && Math.abs(boss.z - z) < 16) { hitBoss(dmg); hit = true; } }
-  if (hit) { SFX.punch(); shake = Math.max(shake, 2); }
+  if (hit) { SFX.punch(); shake = Math.max(shake, 2); hitStop = 4; combo++; comboT = 90; bestCombo = Math.max(bestCombo, combo); if (combo >= 5 && combo % 5 === 0) addScore(combo * 20, x, z - 40); }
   return hit;
 }
 function hurtPlayer(dmg, knock, fromX) {
   if (p.inv > 0 || p.st === 'down' || p.st === 'dead' || state !== 'play') return;
+  combo = 0; comboT = 0;
   p.hp -= dmg; SFX.hurt(); shake = Math.max(shake, 4); spark(p.x, p.z, 30, 8, ['#ffd200', '#fff', '#d6202f']);
   const dir = Math.sign(p.x - fromX) || -p.face;
   if (p.hp <= 0 || knock) { p.st = 'down'; p.t = 0; p.vh = 3; p.vx = dir * 1.6; p.h = Math.max(1, p.h); p.face = -dir; }
@@ -558,23 +573,24 @@ function hurtPlayer(dmg, knock, fromX) {
 function spawnEnemy(type, side) {
   const d = ETYPES[type];
   const x = side < 0 ? camX - 24 : camX + W + 24;
-  enemies.push({ type, x, z: rint(ZMIN + 4, ZMAX - 4), h: 0, vh: 0, vx: 0, face: -side, hp: d.hp, st: 'walk', t: 0, cd: rint(30, 80), flash: 0, anim: 0, token: false, off: rnd(-14, 14) });
+  enemies.push({ type, x, z: rint(ZMIN + 4, ZMAX - 4), h: 0, vh: 0, vx: 0, face: -side, hp: d.hp, st: 'walk', t: 0, cd: rint(20, 60), flash: 0, anim: 0, token: false, off: rnd(-14, 14),
+    say: Math.random() < 0.55 ? pick(TAUNTS[type]) : null, sayT: rint(90, 130) });
 }
 function updateZones() {
   if (!zone) {
     if (zoneI < 0 || zoneI >= ZONES.length) return;
     const zn = ZONES[zoneI];
-    if (camX >= zn.at) { camX = zn.at; zone = zn; waveI = 0; waveDelay = 20; goT = 0; if (zn.boss) startBoss(); }
+    if (camX >= zn.at) { camX = zn.at; zone = zn; waveI = 0; waveDelay = 8; goT = 0; if (zn.boss) startBoss(); }
     return;
   }
   if (zone.boss) return;
   const alive = enemies.filter((e) => e.st !== 'dead').length;
   if (waveI < zone.waves.length) {
-    if (alive === 0 && --waveDelay <= 0) { zone.waves[waveI].forEach((ty, i) => spawnEnemy(ty, i % 2 ? -1 : 1)); waveI++; waveDelay = 40; }
+    if (alive <= (waveI ? 1 : 0) && --waveDelay <= 0) { zone.waves[waveI].forEach((ty, i) => spawnEnemy(ty, i % 2 ? -1 : 1)); waveI++; waveDelay = 20; }
   } else if (alive === 0) { zone = null; zoneI++; goT = 150; checkpoint = camX; }
 }
 function startBoss() {
-  boss = { x: camX + W + 90, z: 140, face: -1, hp: 70, max: 70, st: 'enter', t: 0, flash: 0, charges: 0, lane: 140, arm: 0, wheel: 0, dumped: false };
+  boss = { x: camX + W + 90, z: 140, face: -1, hp: 40, max: 40, st: 'enter', t: 0, flash: 0, charges: 0, lane: 140, arm: 0, wheel: 0, dumped: false };
   banner = { a: 'WARNING!', b: 'GARBAGE TRUCK', t: 140 };
   SFX.horn();
 }
@@ -583,10 +599,10 @@ function startBoss() {
 function updatePlayer() {
   p.t++; if (p.inv > 0) p.inv--; if (p.cd > 0) p.cd--; if (p.comboT > 0) p.comboT--; if (p.charge > 0) p.charge--;
   if (p.fireT > 0) p.fireT--;
-  const firing = I.down('a'), spd = (p.charge > 0 ? 1.45 : 1.15) * (firing ? 0.75 : 1), ax = I.axisX(), ay = I.axisY();
+  const firing = I.down('a'), spd = (p.charge > 0 ? 2.0 : 1.65) * (firing ? 0.8 : 1), ax = I.axisX(), ay = I.axisY();
   const free = p.st === 'idle' || p.st === 'walk';
   if (free) {
-    p.x += ax * spd; p.z += ay * spd * 0.7;
+    p.x += ax * spd; p.z += ay * spd * 0.75;
     if (ax) p.face = ax;
     p.st = ax || ay ? 'walk' : 'idle';
     if (firing && p.cd <= 0) fire();
@@ -599,9 +615,10 @@ function updatePlayer() {
       p.st = 'throw'; p.t = 0; p.gren--;
     }
   } else if (p.st === 'atk') {
-    const len = p.combo === 2 ? 20 : 13;
-    if (p.t >= 3 && p.t <= 6 && !p.hit) p.hit = melee(p.x, p.z, 0, p.face, p.combo === 2 ? 30 : 28, (p.combo === 2 ? 3 : 2) * (p.charge > 0 ? 2 : 1), p.combo === 2);
-    if (p.t >= len) { p.st = 'idle'; p.comboT = 22; }
+    const len = p.combo === 2 ? 15 : 10;
+    if (p.t >= 2 && p.t <= 5 && !p.hit) p.hit = melee(p.x, p.z, 0, p.face, p.combo === 2 ? 30 : 28, (p.combo === 2 ? 3 : 2) * (p.charge > 0 ? 2 : 1), p.combo === 2);
+    if (p.t >= len) { p.st = 'idle'; p.comboT = 20; }
+    if (p.hit && p.t >= 6 && I.pressed('x')) { p.combo = (p.combo + 1) % 3; p.t = 0; p.hit = false; SFX.whoosh(); }   // cancel into the next punch
   } else if (p.st === 'shoot') {
     if (p.t >= 10) p.st = 'idle';
   } else if (p.st === 'throw') {
@@ -617,7 +634,7 @@ function updatePlayer() {
     if (p.t >= 18) p.st = 'idle';
   } else if (p.st === 'down') {
     if (p.h > 0 || p.vh > 0) { p.h += p.vh; p.vh -= 0.2; p.x += p.vx; if (p.h <= 0) { p.h = 0; p.vh = 0; shake = Math.max(shake, 3); } }
-    else if (p.t > 60) {
+    else if (p.t > 35) {
       if (p.hp <= 0) { lives--; if (lives <= 0) { p.st = 'dead'; setState('over'); return; } respawn(); }
       else { p.st = 'idle'; p.inv = 70; }
     }
@@ -649,9 +666,9 @@ function updateEnemies() {
   // only two gang members attack at once; the rest circle around (classic brawler rule)
   const ready = enemies.filter((e) => e.type !== 'knife' && (e.st === 'walk' || e.st === 'wind' || e.st === 'atk' || e.st === 'rec'));
   ready.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
-  ready.forEach((e, i) => e.token = i < 2);
+  ready.forEach((e, i) => e.token = i < 3);
   for (const e of enemies) {
-    const d = ETYPES[e.type]; e.t++; if (e.flash > 0) e.flash--; if (e.cd > 0) e.cd--;
+    const d = ETYPES[e.type]; e.t++; if (e.flash > 0) e.flash--; if (e.cd > 0) e.cd--; if (e.sayT > 0 && e.x > camX && e.x < camX + W) e.sayT--;
     const dx = p.x - e.x, dz = p.z - e.z, side = dx > 0 ? -1 : 1;
     if (e.st === 'walk') {
       let tx, tz;
@@ -659,6 +676,7 @@ function updateEnemies() {
       else if (e.token) { tx = p.x + side * (d.reach - 6); tz = p.z; }
       else { tx = p.x + side * (78 + e.off); tz = clamp(p.z + e.off * 1.5, ZMIN, ZMAX); }
       if (p.st === 'down' || p.st === 'dead') { tx = p.x + side * 90; }
+      tx = clamp(tx, camX + 16, camX + W - 16);   // never hide off screen
       const mx = clamp(tx - e.x, -d.spd, d.spd), mz = clamp(tz - e.z, -d.spd * 0.6, d.spd * 0.6);
       e.x += Math.abs(tx - e.x) > 2 ? mx : 0; e.z += Math.abs(tz - e.z) > 1.5 ? mz : 0;
       e.anim += Math.abs(mx) > 0.1 || Math.abs(mz) > 0.1 ? 1 : 0;
@@ -680,12 +698,12 @@ function updateEnemies() {
       }
       if (e.t >= 10) { e.st = 'rec'; e.t = 0; }
     } else if (e.st === 'rec') {
-      if (e.t >= 22) { e.st = 'walk'; e.cd = rint(50, 110) - (e.type === 'bruiser' ? 0 : 10); }
+      if (e.t >= 16) { e.st = 'walk'; e.cd = rint(35, 80); }
     } else if (e.st === 'hurt') {
       if (e.t >= 16) { e.st = 'walk'; e.cd = Math.max(e.cd, 20); }
     } else if (e.st === 'down') {
       if (e.h > 0 || e.vh > 0) { e.h += e.vh; e.vh -= 0.2; e.x += e.vx; if (e.h <= 0) { e.h = 0; e.vh = 0; e.t = 0; shake = Math.max(shake, 2); spark(e.x, e.z, 2, 5, ['#8a8a8a', '#aaa'], 1.5); } }
-      else if (e.t > 45) {
+      else if (e.t > (e.hp <= 0 ? 22 : 32)) {
         if (e.hp <= 0) { e.st = 'dead'; e.t = 0; addScore(ETYPES[e.type].pts, e.x, e.z - 30); if (Math.random() < 0.12) pickups.push({ type: Math.random() < 0.5 ? 'c4' : 'gren', x: e.x, z: e.z, h: 10, vh: 2, t: 0 }); }
         else { e.st = 'getup'; e.t = 0; }
       }
@@ -695,30 +713,30 @@ function updateEnemies() {
     e.z = clamp(e.z, ZMIN, ZMAX);
     if (e.st !== 'dead' && e.st !== 'walk') e.x = clamp(e.x, camX - 40, camX + W + 40);
   }
-  enemies = enemies.filter((e) => !(e.st === 'dead' && e.t > 40));
+  enemies = enemies.filter((e) => !(e.st === 'dead' && e.t > 24));
 }
 
 // ---------------------------------------------------------------- update: boss (the garbage truck)
 function updateBoss() {
-  const b = boss; b.t++; if (b.flash > 0) b.flash--; if (b.arm > 0) b.arm--;
+  const b = boss; b.t++; if (b.flash > 0) b.flash--; if (b.arm > 0) b.arm--; if (b.sayT > 0) b.sayT--;
   const parkX = camX + W - 72, moving = b.st === 'enter' || b.st === 'charge';
   if (moving) b.wheel += 0.35 * (b.st === 'charge' ? 3 : 1);
   if (b.st === 'enter') {
-    b.x -= 1.4; b.z += clamp(140 - b.z, -0.5, 0.5);
-    if (b.x <= parkX) { b.x = parkX; b.st = 'park'; b.t = 0; b.dumped = false; b.face = -1; }
+    b.x -= 2.4; b.z += clamp(140 - b.z, -0.5, 0.5);
+    if (b.x <= parkX) { b.x = parkX; b.st = 'park'; b.t = 0; b.dumped = false; b.face = -1; if (!b.said) { b.said = true; b.say = 'TAKING OUT THE TRASH!'; b.sayT = 100; } }
   } else if (b.st === 'park') {
     // the claw: swings at you if you get close to the front
     const dx = b.x - p.x;
     if (b.arm === 0 && dx > 0 && dx < 95 && Math.abs(p.z - b.z) < 18 && b.t % 70 === 30) { b.arm = 36; sfx(200, 500, 0.2, 'sawtooth', 0.06); }
     if (b.arm === 14 && dx > 0 && dx < 100 && Math.abs(p.z - b.z) < 18) hurtPlayer(3, true, b.x);
-    if (b.t === 70 && !b.dumped) {                          // tip trash bags at you
+    if (b.t === 50 && !b.dumped) {                          // tip trash bags at you
       b.dumped = true; sfx(150, 80, 0.4, 'sawtooth', 0.08);
       for (let i = 0; i < 3 + (b.hp < b.max / 2 ? 2 : 0); i++) {
         const tx = clamp(p.x + rnd(-40, 40) * (i ? 1 : 0), camX + 16, camX + W - 16), tz = clamp(p.z + rnd(-16, 16) * (i ? 1 : 0), ZMIN, ZMAX), T = 50 + i * 6;
         bags.push({ x: b.x + 30, z: b.z - 2, h: 70, vx: (tx - b.x - 30) / T, vz: (tz - b.z + 2) / T, vh: (0.1 * T * T - 70) / T, tx, tz });
       }
     }
-    if (b.t >= (b.hp < b.max / 2 ? 150 : 200)) { b.st = 'honk'; b.t = 0; b.lane = p.z; SFX.horn(); }
+    if (b.t >= (b.hp < b.max / 2 ? 110 : 150)) { b.st = 'honk'; b.t = 0; b.lane = p.z; SFX.horn(); b.say = pick(['BEEP BEEP!', 'TRASH DAY!', 'OUTTA MY LANE!']); b.sayT = 70; }
   } else if (b.st === 'honk') {
     b.z += (b.lane - b.z) * 0.08; if (b.t % 20 === 0) SFX.horn();
     if (b.t >= 50) { b.st = 'charge'; b.t = 0; }
@@ -728,7 +746,7 @@ function updateBoss() {
     for (const e of enemies) if (Math.abs(e.x - b.x) < 60 && Math.abs(e.z - b.z) < 14) hitEnemy(e, 10, true, b.face);
     if ((b.face < 0 && b.x < camX - 90) || (b.face > 0 && b.x > camX + W + 90)) { b.st = 'away'; b.t = 0; b.charges++; }
   } else if (b.st === 'away') {
-    if (b.t >= 50) {
+    if (b.t >= 30) {
       if (b.charges % 2 === 1) { b.face = 1; b.x = camX - 80; b.z = p.z; b.lane = p.z; b.st = 'honk'; b.t = 30; SFX.horn(); }
       else { b.face = -1; b.x = camX + W + 80; b.st = 'enter'; b.t = 0; }
     }
@@ -789,6 +807,8 @@ function update() {
     else if (t > 60 * 7 || I.pressed('a') || I.pressed('b')) setState('title');
   } else if (state === 'play') {
     music();
+    if (comboT > 0 && --comboT === 0) combo = 0;
+    if (hitStop > 0) { hitStop--; return; }        // freeze for a moment on a solid hit
     updatePlayer(); if (state !== 'play') return;
     // camera follows to the right, never back; it stops at fight zones
     if (!zone) { const lim = zoneI >= 0 && zoneI < ZONES.length ? ZONES[zoneI].at : LW - W; camX = clamp(Math.max(camX, p.x - 150), 0, Math.min(lim, LW - W)); }
@@ -865,6 +885,16 @@ function drawEnemy(e) {
     for (let i = 0; i < len; i += 3) ctx.fillRect(Math.round(sx + Math.cos(ang) * i * e.face), Math.round(sy + Math.sin(ang) * i), 2, 2);
   }
 }
+function bubble(str, x, y) {
+  const w = str.length * 8 + 6, sx = clamp(Math.round(x - camX - w / 2), 2, W - w - 2), sy = Math.round(y);
+  ctx.fillStyle = '#000'; ctx.fillRect(sx - 1, sy - 1, w + 2, 13); ctx.fillStyle = '#fff'; ctx.fillRect(sx, sy, w, 11);
+  ctx.fillRect(clamp(Math.round(x - camX) - 2, sx + 2, sx + w - 6), sy + 11, 4, 3);
+  text(ctx, str, sx + 3, sy + 2, { color: '#111' });
+}
+function drawBubbles() {
+  for (const e of enemies) if (e.say && e.sayT > 0 && e.sayT < 120 && e.st !== 'down' && e.st !== 'dead' && e.x > camX && e.x < camX + W) bubble(e.say, e.x, e.z - (e.type === 'bruiser' ? 82 : 74));
+  if (boss && boss.say && boss.sayT > 0) bubble(boss.say, boss.x - 30, boss.z - 112);
+}
 function drawPlayer() {
   drawShadow(p.x, p.z);
   if (p.inv > 0 && p.st !== 'down' && Math.floor(p.inv / 3) % 2) return;
@@ -931,6 +961,7 @@ function drawHud() {
   text(ctx, String(Math.ceil(timer / 60)), W / 2 + 10, 6, { align: 'center', size: 8, color: timer < 30 * 60 ? '#ff5a5a' : '#fff' });
   text(ctx, String(score).padStart(7, '0'), W - 4, 2, { align: 'right', color: '#fff' });
   text(ctx, 'HI ' + Math.max(score, Arcade.scores.best(GAME_ID)), W - 4, 11, { align: 'right', color: '#ffd200' });
+  if (combo >= 3) { const sc = combo >= 10 ? 16 : 8; text(ctx, combo + ' HITS!', W - 6, 28, { size: sc, align: 'right', color: combo >= 10 ? '#ff5aa0' : '#ffd200', shadow: '#000' }); }
   if (p.charge > 0) { ctx.fillStyle = '#5ff0ff'; ctx.fillRect(0, 20, Math.round(W * p.charge / 600), 2); }
   if (boss) {
     text(ctx, 'GARBAGE TRUCK', 8, H - 12, { color: '#ff8a5a', shadow: '#000' });
@@ -975,6 +1006,7 @@ function drawWorld() {
     ctx.fillStyle = o.col; ctx.fillRect(Math.round(o.x - camX), Math.round(o.z - o.h), o.s, o.s);
   }
   for (const o of pops) text(ctx, o.str, o.x - camX, o.z - 50 - o.t * 0.5, { align: 'center', color: o.col, shadow: '#000' });
+  drawBubbles();
   ctx.restore();
 }
 function banner2(a, b, y = 64) {
