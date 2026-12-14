@@ -937,14 +937,39 @@ function drawTruck(b) {
 function drawProp(q) {
   const img = OBJ[q.type];
   if (q.hp <= 0) {
-    if (q.wreck && q.type === 'car') { ctx.globalAlpha = 0.9; drawSpr(white(img), q.x, q.z, 0, 1, { ax: 32, ay: 30 }); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = '#1a1414'; ctx.fillRect(Math.round(q.x - camX - 30), Math.round(q.z - 22), 60, 20);
-      if (gt % 6 === 0 && parts.length < 380) parts.push({ x: q.x + rnd(-20, 20), z: q.z, h: 20, vx: rnd(-0.2, 0.2), vh: 0.5, life: 40, col: pick(['#3a3a3a', '#5a5a5a', '#ff8a00']), s: 3, g: -0.005 }); }
+    if (q.wreck && q.type === 'car') {
+      const wk = OBJ.carWreck, r = wk.res || 1;
+      drawShadow(q.x, q.z, 66);
+      drawSpr(wk, q.x, q.z, 0, 1, { ax: wk.width / r / 2, ay: wk.height / r - (r > 1 ? 0 : 4) });
+      q.burnT = (q.burnT || 0) + 1;
+      const heat = Math.max(0.35, 1 - q.burnT / 600);           // big blaze that settles into a steady burn
+      drawFlames(q.x - 22, q.z - 14, 18, 22 * heat, q.x * 0.1);
+      drawFlames(q.x + 2, q.z - 20, 22, 30 * heat, q.x * 0.1 + 2);
+      drawFlames(q.x + 24, q.z - 12, 12, 16 * heat, q.x * 0.1 + 4);
+      if (gt % 5 === 0 && parts.length < 380) parts.push({ x: q.x + rnd(-24, 24), z: q.z, h: 26 + rnd(0, 10), vx: rnd(-0.15, 0.25), vh: rnd(0.4, 0.7), life: rint(40, 70), col: pick(['#2a2626', '#3a3434', '#4a4444']), s: rint(3, 5), g: -0.004 });
+      if (gt % 9 === 0 && parts.length < 380) parts.push({ x: q.x + rnd(-20, 20), z: q.z, h: 20, vx: rnd(-0.4, 0.4), vh: rnd(0.8, 1.6), life: rint(20, 34), col: pick(['#ffd200', '#ff8a00', '#fff6a0']), s: 1, g: -0.01 });
+    }
     return;
   }
   drawShadow(q.x, q.z, q.type === 'car' ? 66 : 18);
-  const ay = { car: 30, barrel: 19, crate: 17, trash: 17 }[q.type];
-  drawSpr(img, q.x + (q.flash > 0 ? (gt % 2 ? 1 : -1) : 0), q.z, 0, 1, { ax: img.width / 2, ay, flash: q.flash > 2 });
+  const r = img.res || 1, ay = r > 1 ? img.height / r : { car: 30, barrel: 19, crate: 17, trash: 17 }[q.type];
+  drawSpr(img, q.x + (q.flash > 0 ? (gt % 2 ? 1 : -1) : 0), q.z, 0, 1, { ax: img.width / r / 2, ay, flash: q.flash > 2 });
+}
+// animated pixel fire: a row of flickering flame tongues, w wide and up to h tall, base at (x, y)
+const q3 = (v) => Math.round(v * SCALE) / SCALE;
+function drawFlames(x, y, w, h, seed) {
+  const sx = x - camX, n = Math.max(3, Math.round(w / 3));
+  for (let i = 0; i < n; i++) {
+    const fx = sx - w / 2 + (i + 0.5) * (w / n), mid = 1 - Math.abs((i + 0.5) / n - 0.5) * 1.4;
+    const fh = h * mid * (0.65 + 0.35 * Math.sin(gt * 0.31 + i * 1.9 + seed) + 0.15 * Math.sin(gt * 0.83 + i * 3.1));
+    const tw = w / n + 1.2, sway = Math.sin(gt * 0.2 + i + seed) * 1.2;
+    for (const [col, k, wk] of [['#c8280e', 1, 1], ['#ff6a00', 0.75, 0.8], ['#ffc400', 0.5, 0.55], ['#fff6c0', 0.22, 0.35]]) {
+      ctx.fillStyle = col;
+      const hh = fh * k, ww = tw * wk;
+      ctx.fillRect(q3(fx - ww / 2 + sway * (1 - k)), q3(y - hh), q3(ww), q3(hh));
+      ctx.fillRect(q3(fx - ww / 4 + sway), q3(y - hh - ww / 2), q3(ww / 2), q3(ww / 2));   // pointed tip
+    }
+  }
 }
 function drawFires() {
   for (const f of FIRES) {
@@ -1099,11 +1124,16 @@ function drawScreen() {
 }
 
 // ---------------------------------------------------------------- start
-Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png'), loadImg('canmando-punch.png'), loadImg('city-bg.png')]).then(([, heroArt, punchArt, bgArt]) => {
+const CAR_ART = false;   // set to true once car.png and car-wrecked.png are in this folder
+Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png'), loadImg('canmando-punch.png'), loadImg('city-bg.png'), CAR_ART ? loadImg('car.png') : null, CAR_ART ? loadImg('car-wrecked.png') : null]).then(([, heroArt, punchArt, bgArt, carArt, wreckArt]) => {
   buildSprites();
   if (heroArt) { buildHeroFromArt(heroArt); MUZZLE.x = SPR.hero.shoot.tip[0]; MUZZLE.y = SPR.hero.shoot.tip[1]; }
   if (punchArt) buildPunchFromArt(punchArt);
   Object.assign(OBJ, { truck: buildTruck(), wheel: buildWheel(), car: buildCar(), barrel: buildBarrel(), crate: buildCrate(), trash: buildTrash(), can: buildCan(), grenade: buildGrenade(), bag: buildBag(), heli: buildHeli() });
+  // the car: Christian's art if it's there (192x102 = 3x a 64x34 car), else the code-drawn one
+  if (carArt) { carArt.res = carArt.width / 64; OBJ.car = carArt; }
+  if (wreckArt) { wreckArt.res = wreckArt.width / 64; OBJ.carWreck = wreckArt; }
+  else { const c = cnv(OBJ.car.width, OBJ.car.height), g = c.getContext('2d'); g.filter = 'brightness(0.22) sepia(0.6)'; g.drawImage(OBJ.car, 0, 0); c.res = OBJ.car.res; OBJ.carWreck = c; }
   buildBackground();
   if (bgArt) {           // Christian's painted background (city-bg.png, 1600x180) replaces the code-drawn one
     BG = bgArt; BG.res = bgArt.width / LW; FIRES.length = 0;
