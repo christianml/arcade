@@ -234,15 +234,15 @@ function buildSprites() {
 
 
 // ---------------------------------------------------------------- Canmando from Christian's art
-// canmando.png is one drawing (41x62, facing right). It's cut into 3 pieces:
+// canmando.png is one drawing (159x186 = 3x detail, facing right). It's cut into 3 pieces:
 // upper body (can + arms + blaster) and the two legs. Each pose just moves and
 // rotates those pieces ("cut-out animation"), so he looks the same in every move.
-const CUT = {
-  body: { sx: 0, sy: 0, w: 41, h: 39, px: 21, py: 38 },     // pivot = hips
-  legL: { sx: 0, sy: 37, w: 21, h: 25, px: 14, py: 39 },    // pivot = top of the leg
-  legR: { sx: 21, sy: 37, w: 20, h: 25, px: 28, py: 39 },
-  tip: [40, 29],                                           // end of the blaster
-  feetX: 23, feetY: 61,                                    // where he stands in the drawing
+const CUT = {                                              // in game units (the art itself is 3x this, 159x186)
+  body: { sx: 0, sy: 0, w: 53, h: 40, px: 21, py: 39 },     // pivot = hips
+  legL: { sx: 0, sy: 38, w: 25, h: 24, px: 17, py: 40 },    // pivot = top of the leg
+  legR: { sx: 25, sy: 38, w: 28, h: 24, px: 31, py: 40 },
+  tip: [39, 29],                                           // end of the blaster
+  feetX: 21, feetY: 62,                                    // where he stands in the drawing
 };
 // b = [dx, dy, rotation] for the upper body, l / r = [rotation, lift] for each leg (radians; minus = forward)
 const CPOSE = {
@@ -276,7 +276,7 @@ function buildHeroFromArt(img) {
   }
 }
 // canmando-punch.png: Christian's punch drawing, used whole for the jab and cross
-const PUNCH = { feetX: 22, feetY: 62 };
+const PUNCH = { feetX: 21, feetY: 62 };
 function buildPunchFromArt(img) {
   [['p1', 0], ['p2', 3]].forEach(([pn, dx]) => {
     const r = Math.max(1, Math.round(img.height / 63)), c = cnv(FW * r, FH * r), g = c.getContext('2d');
