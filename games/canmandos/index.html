@@ -24,7 +24,10 @@
    ========================================================================== */
 const GAME_ID = 'canmandos';
 const W = 320, H = 180;
-const ctx = Arcade.screen(W, H);
+const SCALE = 3;                       // drawing detail: the canvas is W*SCALE x H*SCALE. Game logic stays in 320x180 units.
+const ctx = Arcade.screen(W * SCALE, H * SCALE);
+// draw an image whose pixel density is img.res (1 = old 320x180 art, 2 = twice as sharp...)
+function dImg(img, x, y) { const r = img.res || 1; ctx.drawImage(img, x, y, img.width / r, img.height / r); }
 const { input: I, text, sound } = Arcade;
 const ZMIN = 124, ZMAX = 172;          // the street band: screen y of feet
 const LW = 1600;                       // level width in pixels (5 screens)
@@ -44,7 +47,7 @@ function rotCCW(rows) { const h = rows.length, w = rows[0].length, o = []; for (
 const silCache = new Map();
 function white(img) {               // white silhouette, for hit flashes
   let s = silCache.get(img); if (s) return s;
-  s = cnv(img.width, img.height); const g = s.getContext('2d');
+  s = cnv(img.width, img.height); s.res = img.res; const g = s.getContext('2d');
   g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, s.width, s.height);
   silCache.set(img, s); return s;
 }
@@ -254,28 +257,30 @@ const CPOSE = {
   hurt: { b: [-3, 0, -0.26], l: [0.2, 0], r: [-0.05, 0] }, wind: { b: [-3, 0, -0.26], l: [0.2, 0], r: [-0.05, 0] },
 };
 function buildHeroFromArt(img) {
+  const r = Math.max(1, Math.round(img.height / 62));          // art density: 62 px tall = 1, 124 = 2...
   const ox = AX - CUT.feetX, oy = AY - CUT.feetY;
   for (const pn in CPOSE) {
-    const q = CPOSE[pn], c = cnv(FW, FH), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    const q = CPOSE[pn], c = cnv(FW * r, FH * r), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.scale(r, r);
+    const draw = (sx, sy, w, h, dx, dy) => g.drawImage(img, sx * r, sy * r, w * r, h * r, dx, dy, w, h);
     const leg = (L, [rot, lift] = [0, 0]) => {
       g.save(); g.translate(ox + L.px, oy + L.py - lift); g.rotate(rot);
-      g.drawImage(img, L.sx, L.sy, L.w, L.h, L.sx - L.px, L.sy - L.py, L.w, L.h); g.restore();
+      draw(L.sx, L.sy, L.w, L.h, L.sx - L.px, L.sy - L.py); g.restore();
     };
     leg(CUT.legL, q.l); leg(CUT.legR, q.r);
     const B = CUT.body, [dx, dy, rot] = q.b;
     g.save(); g.translate(ox + B.px + dx, oy + B.py + dy); g.rotate(rot);
-    g.drawImage(img, B.sx, B.sy, B.w, B.h, B.sx - B.px, B.sy - B.py, B.w, B.h); g.restore();
+    draw(B.sx, B.sy, B.w, B.h, B.sx - B.px, B.sy - B.py); g.restore();
     const tx = CUT.tip[0] - B.px, ty = CUT.tip[1] - B.py;
     c.tip = [Math.round(ox + B.px + dx + tx * Math.cos(rot) - ty * Math.sin(rot)) - AX, Math.round(oy + B.py + dy + tx * Math.sin(rot) + ty * Math.cos(rot)) - AY];
-    SPR.hero[pn] = c;
+    c.res = r; SPR.hero[pn] = c;
   }
 }
 // canmando-punch.png: Christian's punch drawing, used whole for the jab and cross
 const PUNCH = { feetX: 22, feetY: 62 };
 function buildPunchFromArt(img) {
   [['p1', 0], ['p2', 3]].forEach(([pn, dx]) => {
-    const c = cnv(FW, FH), g = c.getContext('2d');
-    g.drawImage(img, AX - PUNCH.feetX + dx, AY - PUNCH.feetY); c.tip = SPR.hero.shoot.tip; SPR.hero[pn] = c;
+    const r = Math.max(1, Math.round(img.height / 63)), c = cnv(FW * r, FH * r), g = c.getContext('2d');
+    g.imageSmoothingEnabled = false; g.drawImage(img, (AX - PUNCH.feetX + dx) * r, (AY - PUNCH.feetY) * r); c.tip = SPR.hero.shoot.tip; c.res = r; SPR.hero[pn] = c;
   });
 }
 function loadImg(src) { return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
@@ -846,13 +851,13 @@ function toEnd() { setState('end'); }
 const shadowImg = (() => { const c = cnv(28, 7), g = c.getContext('2d'); g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(14, 3.5, 13, 3.2, 0, 0, 7); g.fill(); return c; })();
 function drawShadow(x, z, w = 28) { ctx.drawImage(shadowImg, Math.round(x - camX - w / 2), Math.round(z - 3), w, 7); }
 function drawSpr(img, x, z, h, face, opts = {}) {
-  const sx = Math.round(x - camX), sy = Math.round(z - h);
+  const sx = Math.round((x - camX) * SCALE) / SCALE, sy = Math.round((z - h) * SCALE) / SCALE;
   if (opts.flash) img = white(img);
   ctx.save(); ctx.translate(sx, sy);
   if (face < 0) ctx.scale(-1, 1);
   if (opts.rot) { ctx.translate(0, -6); ctx.rotate(opts.rot); ctx.translate(0, 6); }
   if (opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
-  ctx.drawImage(img, -(opts.ax ?? AX), -(opts.ay ?? AY));
+  dImg(img, -(opts.ax ?? AX), -(opts.ay ?? AY));
   ctx.restore();
 }
 function charFrame(k, st, tt, combo, kicked, anim) {
@@ -921,7 +926,7 @@ function drawTruck(b) {
     ctx.fillStyle = '#888'; ctx.save(); ctx.translate(-48, -88 + rumble); ctx.rotate(-k * 1.4);
     ctx.fillRect(-46, -3, 50, 6); ctx.fillStyle = '#555'; ctx.fillRect(-50, -8, 8, 16); ctx.restore();
   }
-  ctx.drawImage(img, -64, -94 + rumble);
+  dImg(img, -64, -94 + rumble);
   for (const wx of [-42, 18, 42]) { ctx.save(); ctx.translate(wx, -10); ctx.rotate(b.wheel * -1); ctx.drawImage(OBJ.wheel, -11, -11); ctx.restore(); }
   if (b.st === 'honk' && Math.floor(gt / 5) % 2) { ctx.fillStyle = '#fff6a0'; ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(-60, -40); ctx.lineTo(-130, -60); ctx.lineTo(-130, -16); ctx.fill(); ctx.globalAlpha = 1; }
   ctx.restore();
@@ -972,7 +977,7 @@ function drawHud() {
 function drawWorld() {
   const sh = shake > 0 ? [Math.round(rnd(-shake, shake) * 0.6), Math.round(rnd(-shake, shake) * 0.6)] : [0, 0];
   ctx.save(); ctx.translate(sh[0], sh[1]);
-  ctx.drawImage(BG, Math.round(camX), 0, W, H, 0, 0, W, H);
+  bgAt(camX);
   drawFires();
   if (heli) { const hx = Math.round(heli.x - camX), hy = heli.y; ctx.drawImage(OBJ.heli, hx, hy); ctx.fillStyle = '#222'; const r = gt % 4 < 2 ? 18 : 10; ctx.fillRect(hx + 20 - r, hy + 1, r * 2, 1); }
   // everything on the street, drawn back to front
@@ -1018,14 +1023,14 @@ function banner2(a, b, y = 64) {
 // ---------------------------------------------------------------- screens
 let titleLogo = null;
 function drawTitle() {
-  ctx.drawImage(BG, Math.round((t * 0.4) % (640 - W)), 0, W, H, 0, 0, W, H);
+  bgAt((t * 0.4) % (640 - W));
   const save = camX; camX = Math.round((t * 0.4) % (640 - W)); drawFires(); camX = save;
   ctx.fillStyle = 'rgba(10,6,20,0.45)'; ctx.fillRect(0, 0, W, H);
   if (!titleLogo) titleLogo = logoCanvas('15', '#ffd200');
   // Canmando, big, blasting
   const fr = Math.floor(t / 50) % 4 === 3 ? (t % 6 < 3 ? SPR.hero.shoot2 : SPR.hero.shoot) : SPR.hero['idle' + (Math.floor(t / 30) % 2)];
   const HX = -4, HY = 24;
-  ctx.save(); ctx.translate(HX, HY); ctx.scale(2, 2); ctx.drawImage(fr, 0, 0); ctx.restore();
+  ctx.save(); ctx.translate(HX, HY); ctx.scale(2, 2); dImg(fr, 0, 0); ctx.restore();
   if (Math.floor(t / 50) % 4 === 3) {
     const by = HY + (AY + MUZZLE.y) * 2, bx = HX + (AX + MUZZLE.x) * 2;
     ctx.fillStyle = 'rgba(95,240,255,0.4)'; ctx.fillRect(bx, by - 5, W, 10); ctx.fillStyle = '#5ff0ff'; ctx.fillRect(bx, by - 3, W, 6); ctx.fillStyle = '#fff'; ctx.fillRect(bx, by - 1, W, 2);
@@ -1043,7 +1048,7 @@ function drawTitle() {
   text(ctx, 'A SHOOT B JUMP X PUNCH Y GRENADE', W / 2, H - 11, { align: 'center', color: '#bfb8e0' });
 }
 function drawScores() {
-  ctx.drawImage(BG, 640, 0, W, H, 0, 0, W, H); ctx.fillStyle = 'rgba(10,6,20,0.7)'; ctx.fillRect(0, 0, W, H);
+  bgAt(640); ctx.fillStyle = 'rgba(10,6,20,0.7)'; ctx.fillRect(0, 0, W, H);
   text(ctx, 'TOP CANMANDOS', W / 2, 12, { size: 16, align: 'center', color: '#ffd200', shadow: '#000' });
   const list = Arcade.scores.list(GAME_ID);
   if (!list.length) text(ctx, 'NO SCORES YET', W / 2, 80, { align: 'center', color: '#8a84b0' });
@@ -1054,7 +1059,13 @@ function drawScores() {
     text(ctx, String(e.score).padStart(7, ' '), 236, y, { align: 'right', color: col });
   });
 }
+function bgAt(x) { const r = BG.res || 1; ctx.drawImage(BG, Math.round(x * r), 0, W * r, H * r, 0, 0, W, H); }
 function draw() {
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0); ctx.imageSmoothingEnabled = false;
+  drawScreen();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+function drawScreen() {
   if (state === 'title') return drawTitle();
   if (state === 'scores') return drawScores();
   drawWorld(); drawHud();
@@ -1095,7 +1106,7 @@ Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png'), loadIm
   Object.assign(OBJ, { truck: buildTruck(), wheel: buildWheel(), car: buildCar(), barrel: buildBarrel(), crate: buildCrate(), trash: buildTrash(), can: buildCan(), grenade: buildGrenade(), bag: buildBag(), heli: buildHeli() });
   buildBackground();
   if (bgArt) {           // Christian's painted background (city-bg.png, 1600x180) replaces the code-drawn one
-    BG = cnv(LW, H); BG.getContext('2d').drawImage(bgArt, 0, 0); FIRES.length = 0;
+    BG = bgArt; BG.res = bgArt.width / LW; FIRES.length = 0;
   }
   camX = 0;
   Arcade.loop(update, draw);
