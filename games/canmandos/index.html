@@ -269,6 +269,14 @@ function buildHeroFromArt(img) {
     SPR.hero[pn] = c;
   }
 }
+// canmando-punch.png: Christian's punch drawing, used whole for the jab and cross
+const PUNCH = { feetX: 22, feetY: 62 };
+function buildPunchFromArt(img) {
+  [['p1', 0], ['p2', 3]].forEach(([pn, dx]) => {
+    const c = cnv(FW, FH), g = c.getContext('2d');
+    g.drawImage(img, AX - PUNCH.feetX + dx, AY - PUNCH.feetY); c.tip = SPR.hero.shoot.tip; SPR.hero[pn] = c;
+  });
+}
 function loadImg(src) { return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
 
 // ---------------------------------------------------------------- other sprites
@@ -451,7 +459,7 @@ function setState(s) { state = s; t = 0; }
 function newGame() { score = 0; lives = 3; startLevel(0); }
 function startLevel(fromX) {
   camX = fromX; zoneI = ZONES.findIndex((z) => z.at >= fromX); zone = null; waveI = 0; waveDelay = 0;
-  p = { x: fromX + 60, z: 148, h: 0, vh: 0, vx: 0, face: 1, hp: 16, st: 'idle', t: 0, combo: 0, comboT: 0, cd: 0, inv: 90, charge: 0, gren: 3, hit: false, kicked: false };
+  p = { x: fromX + 60, z: 148, h: 0, vh: 0, vx: 0, face: 1, hp: 16, st: 'idle', t: 0, fireT: 0, combo: 0, comboT: 0, cd: 0, inv: 90, charge: 0, gren: 3, hit: false, kicked: false };
   enemies = []; bolts = []; knives = []; grenades = []; bags = []; pickups = []; parts = []; pops = []; boss = null;
   props = PROPS0.filter((q) => q[1] > fromX + 20).map(([type, x, z]) => ({ type, x, z, hp: { car: 8, barrel: 3, crate: 2, trash: 1 }[type], flash: 0 }));
   timer = 300 * 60; shake = 0; goT = 0; heli = null; clearT = 0; checkpoint = fromX;
@@ -463,7 +471,7 @@ function startLevel(fromX) {
 // ---------------------------------------------------------------- sound
 function sfx(f1, f2, d, type, vol) { const v = sound.volume; sound.volume = vol; sound.tone(f1, f2, d, type); sound.volume = v; }
 const SFX = {
-  shoot: () => { sfx(1400, 300, 0.09, 'square', 0.05); sfx(700, 200, 0.07, 'sawtooth', 0.03); },
+  shoot: () => { sfx(1600, 500, 0.05, 'square', 0.035); sfx(500, 150, 0.05, 'sawtooth', 0.02); },
   punch: () => sfx(180, 60, 0.07, 'square', 0.12),
   whoosh: () => sfx(500, 900, 0.05, 'triangle', 0.05),
   hurt: () => sfx(320, 90, 0.18, 'sawtooth', 0.1),
@@ -506,6 +514,11 @@ function hitEnemy(e, dmg, knock, dir) {
   if (e.hp <= 0 || knock) { e.st = 'down'; e.t = 0; e.vx = dir * (e.type === 'bruiser' ? 1.2 : 2); e.vh = 2.6; e.h = Math.max(e.h, 1); }
   else { e.st = 'hurt'; e.t = 0; e.x += dir * 2; }
   return true;
+}
+// a blaster hit chips away health and nudges them back, but only punches stun
+function shotEnemy(e, dmg, dir) {
+  e.hp -= dmg; e.flash = 3; e.x += dir * 0.7; spark(e.x, e.z, 30, 2, ['#fff', '#5ff0ff']);
+  if (e.hp <= 0) hitEnemy(e, 0, true, dir);
 }
 function hitProp(q, dmg) {
   if (q.hp <= 0) return; q.hp -= dmg; q.flash = 5;
@@ -565,20 +578,17 @@ function startBoss() {
 // ---------------------------------------------------------------- update: player
 function updatePlayer() {
   p.t++; if (p.inv > 0) p.inv--; if (p.cd > 0) p.cd--; if (p.comboT > 0) p.comboT--; if (p.charge > 0) p.charge--;
-  const spd = p.charge > 0 ? 1.45 : 1.15, ax = I.axisX(), ay = I.axisY();
+  if (p.fireT > 0) p.fireT--;
+  const firing = I.down('a'), spd = (p.charge > 0 ? 1.45 : 1.15) * (firing ? 0.75 : 1), ax = I.axisX(), ay = I.axisY();
   const free = p.st === 'idle' || p.st === 'walk';
   if (free) {
     p.x += ax * spd; p.z += ay * spd * 0.7;
     if (ax) p.face = ax;
     p.st = ax || ay ? 'walk' : 'idle';
+    if (firing && p.cd <= 0) fire();
     if (I.pressed('x')) {
       p.combo = p.comboT > 0 ? (p.combo + 1) % 3 : 0;
       p.st = 'atk'; p.t = 0; p.hit = false; SFX.whoosh();
-    } else if (I.pressed('a') && p.cd <= 0) {
-      p.st = 'shoot'; p.t = 0; p.cd = p.charge > 0 ? 7 : 15; SFX.shoot();
-      const big = p.charge > 0;
-      bolts.push({ x: p.x + p.face * MUZZLE.x, z: p.z, h: -MUZZLE.y, vx: p.face * (big ? 6 : 5), life: big ? 60 : 44, big, hits: new Set() });
-      for (let i = 0; i < 4; i++) parts.push({ x: p.x + p.face * MUZZLE.x, z: p.z, h: -MUZZLE.y, vx: p.face * rnd(0.5, 2), vh: rnd(-0.5, 0.8), life: 8, col: '#bff8ff', s: 1, g: 0 });
     } else if (I.pressed('b')) {
       p.st = 'jump'; p.t = 0; p.vh = 4.3; p.vx = ax * spd; p.kicked = false; p.hit = false; sfx(300, 600, 0.1, 'square', 0.06);
     } else if (I.pressed('y') && p.gren > 0) {
@@ -596,7 +606,7 @@ function updatePlayer() {
   } else if (p.st === 'jump') {
     p.x += p.vx; p.z += ay * 0.5; p.h += p.vh; p.vh -= 0.22;
     if (I.pressed('x') && !p.kicked) { p.kicked = true; p.hit = false; SFX.whoosh(); }
-    if (I.pressed('a') && p.cd <= 0) { p.cd = 12; SFX.shoot(); bolts.push({ x: p.x + p.face * MUZZLE.x, z: p.z, h: p.h - MUZZLE.y, vx: p.face * 5, life: 44, big: p.charge > 0, hits: new Set() }); }
+    if (firing && p.cd <= 0) fire();
     if (p.kicked && !p.hit) p.hit = melee(p.x, p.z, p.h, p.face, 30, 3 * (p.charge > 0 ? 2 : 1), true);
     if (p.h <= 0) { p.h = 0; p.st = 'idle'; }
   } else if (p.st === 'hurt') {
@@ -615,6 +625,14 @@ function updatePlayer() {
     if (k.type === 'c4') { p.charge = 600; p.hp = Math.min(16, p.hp + 6); banner = { a: 'FULL CHARGED!', b: '', t: 70 }; addScore(250); }
     else { p.gren = Math.min(9, p.gren + 2); pop(p.x, p.z - 50, '+2 GRENADES', '#7aff7a'); }
   }
+}
+// rapid-fire blaster: hold A. FULL CHARGED fires even faster, with a 3-way spread.
+function fire() {
+  const big = p.charge > 0, mx = p.x + p.face * MUZZLE.x, mh = p.h - MUZZLE.y + rnd(-1, 1);
+  p.cd = big ? 4 : 6; p.fireT = 8; SFX.shoot();
+  const add = (vz) => bolts.push({ x: mx, z: p.z, vz, h: mh, vx: p.face * 8, life: 40, big, hits: new Set() });
+  add(0); if (big) { add(-0.9); add(0.9); }
+  parts.push({ x: mx, z: p.z, h: mh, vx: p.face * 1, vh: 0, life: 3, col: '#ffffff', s: 3, g: 0 });
 }
 function respawn() {
   p.hp = 16; p.st = 'jump'; p.h = 120; p.vh = 0; p.vx = 0; p.inv = 150; p.charge = 0; p.x = camX + 80; p.kicked = true; p.hit = true;
@@ -719,12 +737,12 @@ function updateBoss() {
 // ---------------------------------------------------------------- update: projectiles, props, particles
 function updateStuff() {
   for (const o of bolts) {
-    o.x += o.vx; o.life--;
-    for (const e of enemies) if (!o.hits.has(e) && Math.abs(e.x - o.x) < 9 && Math.abs(e.z - o.z) < 8 && e.st !== 'down' && e.st !== 'dead' && e.st !== 'getup' && Math.abs(e.h + 26 - o.h) < 26) {
-      o.hits.add(e); hitEnemy(e, o.big ? 2 : 1, false, Math.sign(o.vx)); if (!o.big) o.life = 0;
+    o.x += o.vx; o.z += o.vz || 0; o.life--;
+    for (const e of enemies) if (o.life > 0 && !o.hits.has(e) && Math.abs(e.x - o.x) < 10 && Math.abs(e.z - o.z) < 8 && e.st !== 'down' && e.st !== 'dead' && e.st !== 'getup' && Math.abs(e.h + 26 - o.h) < 26) {
+      o.hits.add(e); o.life = 0; shotEnemy(e, o.big ? 0.8 : 0.5, Math.sign(o.vx));
     }
-    for (const q of props) if (o.life > 0 && q.hp > 0 && Math.abs(q.x - o.x) < (q.type === 'car' ? 30 : 7) && Math.abs(q.z - o.z) < 9 && o.h < 30) { hitProp(q, 1); o.life = 0; }
-    if (boss && boss.hp > 0 && o.life > 0 && Math.abs(boss.x - o.x) < 58 && Math.abs(boss.z - o.z) < 16) { hitBoss(o.big ? 2 : 1); o.life = 0; }
+    for (const q of props) if (o.life > 0 && q.hp > 0 && Math.abs(q.x - o.x) < (q.type === 'car' ? 30 : 7) && Math.abs(q.z - o.z) < 9 && o.h < (q.type === 'car' ? 44 : 30)) { hitProp(q, 0.5); o.life = 0; }
+    if (boss && boss.hp > 0 && o.life > 0 && Math.abs(boss.x - o.x) < 58 && Math.abs(boss.z - o.z) < 16) { hitBoss(o.big ? 0.8 : 0.5); o.life = 0; }
     if (o.life <= 0) spark(o.x, o.z, o.h, 4, ['#5ff0ff', '#fff']);
   }
   bolts = bolts.filter((o) => o.life > 0 && o.x > camX - 20 && o.x < camX + W + 20);
@@ -817,6 +835,7 @@ function charFrame(k, st, tt, combo, kicked, anim) {
   const S = SPR[k];
   switch (st) {
     case 'walk': return S['walk' + (Math.floor(anim / 8) % 4)];
+    case 'fire': return tt % 6 < 3 ? S.shoot2 : S.shoot;
     case 'atk': return k === 'hero' ? S[['p1', 'p2', 'p3'][combo]] : (k === 'knife' ? S.throw1 : S.p1);
     case 'wind': return k === 'knife' ? S.throw0 : S.wind;
     case 'rec': return S.idle0;
@@ -846,7 +865,9 @@ function drawPlayer() {
   drawShadow(p.x, p.z);
   if (p.inv > 0 && p.st !== 'down' && Math.floor(p.inv / 3) % 2) return;
   const lying = p.st === 'down' && p.h <= 0;
-  const img = charFrame('hero', p.st, p.t, p.combo, p.kicked, gt);
+  const firingNow = p.fireT > 0 && (p.st === 'idle' || p.st === 'walk');
+  let img = charFrame('hero', firingNow ? 'fire' : p.st, firingNow ? gt : p.t, p.combo, p.kicked, gt);
+  if (firingNow && p.st === 'walk') img = SPR.hero[(Math.floor(gt / 8) % 2 ? 'shoot' : 'shoot2')];
   if (p.charge > 0) {                                                     // FULL CHARGED glow
     ctx.globalAlpha = 0.35 + 0.25 * Math.sin(gt * 0.4);
     for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawSpr(white(img), p.x + ox * (p.face), p.z + oy, p.h, p.face, { rot: lying ? -Math.PI / 2 : 0 });
@@ -940,10 +961,9 @@ function drawWorld() {
   }
   // blaster bolts
   for (const o of bolts) {
-    const sx = Math.round(o.x - camX), sy = Math.round(o.z - o.h), d = Math.sign(o.vx), L = o.big ? 16 : 11;
-    ctx.fillStyle = 'rgba(95,240,255,0.35)'; ctx.fillRect(d > 0 ? sx - L - 2 : sx - 2, sy - (o.big ? 4 : 3), L + 4, o.big ? 8 : 6);
-    ctx.fillStyle = '#5ff0ff'; ctx.fillRect(d > 0 ? sx - L : sx, sy - (o.big ? 2 : 1), L, o.big ? 5 : 3);
-    ctx.fillStyle = '#fff'; ctx.fillRect(d > 0 ? sx - 5 : sx, sy - 1 + (o.big ? 0 : 0), 6, o.big ? 3 : 1);
+    const sx = Math.round(o.x - camX), sy = Math.round(o.z - o.h), d = Math.sign(o.vx), L = o.big ? 14 : 10;
+    ctx.fillStyle = o.big ? '#ffd200' : '#2ab8ff'; ctx.fillRect(d > 0 ? sx - L : sx, sy - 1, L, 3);
+    ctx.fillStyle = '#fff'; ctx.fillRect(d > 0 ? sx - 6 : sx, sy, 6, 1);
   }
   for (const k of knives) { const sx = Math.round(k.x - camX), sy = Math.round(k.z - 30); ctx.fillStyle = '#e8e8f0'; ctx.fillRect(sx - 4, sy, 8, 2); ctx.fillStyle = '#5a3a1a'; ctx.fillRect(k.vx > 0 ? sx - 7 : sx + 4, sy, 3, 2); }
   for (const o of parts) {
@@ -1032,9 +1052,10 @@ function draw() {
 }
 
 // ---------------------------------------------------------------- start
-Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png')]).then(([, heroArt]) => {
+Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png'), loadImg('canmando-punch.png')]).then(([, heroArt, punchArt]) => {
   buildSprites();
   if (heroArt) { buildHeroFromArt(heroArt); MUZZLE.x = SPR.hero.shoot.tip[0]; MUZZLE.y = SPR.hero.shoot.tip[1]; }
+  if (punchArt) buildPunchFromArt(punchArt);
   Object.assign(OBJ, { truck: buildTruck(), wheel: buildWheel(), car: buildCar(), barrel: buildBarrel(), crate: buildCrate(), trash: buildTrash(), can: buildCan(), grenade: buildGrenade(), bag: buildBag(), heli: buildHeli() });
   buildBackground();
   camX = 0;
