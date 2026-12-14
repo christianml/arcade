@@ -228,6 +228,49 @@ function buildSprites() {
   MUZZLE.x = SPR.hero.shoot.tip[0]; MUZZLE.y = SPR.hero.shoot.tip[1];   // blaster tip, relative to the feet
 }
 
+
+// ---------------------------------------------------------------- Canmando from Christian's art
+// canmando.png is one drawing (41x62, facing right). It's cut into 3 pieces:
+// upper body (can + arms + blaster) and the two legs. Each pose just moves and
+// rotates those pieces ("cut-out animation"), so he looks the same in every move.
+const CUT = {
+  body: { sx: 0, sy: 0, w: 41, h: 39, px: 21, py: 38 },     // pivot = hips
+  legL: { sx: 0, sy: 37, w: 21, h: 25, px: 14, py: 39 },    // pivot = top of the leg
+  legR: { sx: 21, sy: 37, w: 20, h: 25, px: 28, py: 39 },
+  tip: [40, 29],                                           // end of the blaster
+  feetX: 23, feetY: 61,                                    // where he stands in the drawing
+};
+// b = [dx, dy, rotation] for the upper body, l / r = [rotation, lift] for each leg (radians; minus = forward)
+const CPOSE = {
+  idle0: { b: [0, 0, 0] }, idle1: { b: [0, 1, 0] },
+  walk0: { b: [0, 0, 0], l: [0.32, 0], r: [-0.32, 0] }, walk1: { b: [0, -1, 0], l: [0.08, 0], r: [-0.08, 2] },
+  walk2: { b: [0, 0, 0], l: [-0.32, 0], r: [0.32, 0] }, walk3: { b: [0, -1, 0], l: [-0.08, 2], r: [0.08, 0] },
+  p1: { b: [3, 0, 0.08], l: [0.25, 0], r: [-0.2, 0] }, p2: { b: [6, 0, 0.14], l: [0.35, 0], r: [-0.25, 0] },
+  p3: { b: [2, -4, -0.18], l: [0.2, 0], r: [-0.3, 2] },
+  shoot: { b: [-1, 0, 0], l: [0.15, 0], r: [-0.15, 0] }, shoot2: { b: [-3, 0, -0.05], l: [0.15, 0], r: [-0.15, 0] },
+  jump: { b: [0, -2, 0], l: [0.5, 5], r: [-0.6, 6] }, kick: { b: [-3, -2, -0.15], l: [0.4, 4], r: [-1.35, 0] },
+  throw0: { b: [-3, 0, -0.22], l: [0.2, 0], r: [-0.1, 0] }, throw1: { b: [4, 0, 0.16], l: [0.3, 0], r: [-0.25, 0] },
+  hurt: { b: [-3, 0, -0.26], l: [0.2, 0], r: [-0.05, 0] }, wind: { b: [-3, 0, -0.26], l: [0.2, 0], r: [-0.05, 0] },
+};
+function buildHeroFromArt(img) {
+  const ox = AX - CUT.feetX, oy = AY - CUT.feetY;
+  for (const pn in CPOSE) {
+    const q = CPOSE[pn], c = cnv(FW, FH), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    const leg = (L, [rot, lift] = [0, 0]) => {
+      g.save(); g.translate(ox + L.px, oy + L.py - lift); g.rotate(rot);
+      g.drawImage(img, L.sx, L.sy, L.w, L.h, L.sx - L.px, L.sy - L.py, L.w, L.h); g.restore();
+    };
+    leg(CUT.legL, q.l); leg(CUT.legR, q.r);
+    const B = CUT.body, [dx, dy, rot] = q.b;
+    g.save(); g.translate(ox + B.px + dx, oy + B.py + dy); g.rotate(rot);
+    g.drawImage(img, B.sx, B.sy, B.w, B.h, B.sx - B.px, B.sy - B.py, B.w, B.h); g.restore();
+    const tx = CUT.tip[0] - B.px, ty = CUT.tip[1] - B.py;
+    c.tip = [Math.round(ox + B.px + dx + tx * Math.cos(rot) - ty * Math.sin(rot)) - AX, Math.round(oy + B.py + dy + tx * Math.sin(rot) + ty * Math.cos(rot)) - AY];
+    SPR.hero[pn] = c;
+  }
+}
+function loadImg(src) { return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
+
 // ---------------------------------------------------------------- other sprites
 function buildTruck() {          // 128x96, faces LEFT (cab on the left). Anchor (64, 94).
   const p = new Painter(128, 96), G = [C('#2a5a26'), C('#3f7d3a'), C('#62a85a')], WH = [C('#9aa0a8'), C('#d8dce0'), C('#ffffff')];
@@ -989,8 +1032,9 @@ function draw() {
 }
 
 // ---------------------------------------------------------------- start
-Arcade.fontReady().finally(() => {
+Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png')]).then(([, heroArt]) => {
   buildSprites();
+  if (heroArt) { buildHeroFromArt(heroArt); MUZZLE.x = SPR.hero.shoot.tip[0]; MUZZLE.y = SPR.hero.shoot.tip[1]; }
   Object.assign(OBJ, { truck: buildTruck(), wheel: buildWheel(), car: buildCar(), barrel: buildBarrel(), crate: buildCrate(), trash: buildTrash(), can: buildCan(), grenade: buildGrenade(), bag: buildBag(), heli: buildHeli() });
   buildBackground();
   camX = 0;
