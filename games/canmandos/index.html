@@ -919,15 +919,27 @@ function drawTruck(b) {
   const flash = b.flash > 0, sx = Math.round(b.x - camX), sy = Math.round(b.z);
   ctx.save(); ctx.translate(sx, sy); if (b.face > 0) ctx.scale(-1, 1);
   ctx.globalAlpha = 0.35; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(0, 0, 64, 7, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  let clawDraw = null;
   const img = flash ? white(OBJ.truck) : OBJ.truck, rumble = b.st === 'charge' || b.st === 'honk' ? (gt % 4 < 2 ? -1 : 0) : 0;
-  // lifting arm swings down when attacking
-  if (b.arm > 0) {
+  if (OBJ.claw) {
+    // Christian's claw: folded up at rest, swings down to grab when attacking
+    // it reaches forward past the cab on an extending boom and is drawn in front of the truck while striking
+    const k = b.arm > 0 ? (b.arm > 14 ? (36 - b.arm) / 22 : b.arm / 14) : 0, c = flash ? white(OBJ.claw) : OBJ.claw;
+    clawDraw = () => {
+      const px = -30 - k * 40, py = -62 + k * 14 + rumble;
+      if (k > 0) { ctx.strokeStyle = '#2a2d33'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-30, -62 + rumble); ctx.lineTo(px, py); ctx.stroke();
+        ctx.strokeStyle = '#9aa0a8'; ctx.lineWidth = 2.5; ctx.stroke(); }
+      ctx.save(); ctx.translate(px, py); ctx.rotate(1.15 - k * 1.5); dImg(c, -47, -8); ctx.restore();
+    };
+    if (k < 0.25) { clawDraw(); clawDraw = null; }
+  } else if (b.arm > 0) {                 // placeholder arm
     const k = b.arm > 14 ? (36 - b.arm) / 22 : b.arm / 14;
     ctx.fillStyle = '#888'; ctx.save(); ctx.translate(-48, -88 + rumble); ctx.rotate(-k * 1.4);
     ctx.fillRect(-46, -3, 50, 6); ctx.fillStyle = '#555'; ctx.fillRect(-50, -8, 8, 16); ctx.restore();
   }
   dImg(img, -64, -94 + rumble);
-  for (const wx of [-42, 18, 42]) { ctx.save(); ctx.translate(wx, -10); ctx.rotate(b.wheel * -1); ctx.drawImage(OBJ.wheel, -11, -11); ctx.restore(); }
+  if (clawDraw) clawDraw();
+  for (const wx of OBJ.claw ? [-42, 11, 35] : [-42, 18, 42]) { ctx.save(); ctx.translate(wx, -11); ctx.rotate(b.wheel * -1); dImg(OBJ.wheel, -11, -11); ctx.restore(); }
   if (b.st === 'honk' && Math.floor(gt / 5) % 2) { ctx.fillStyle = '#fff6a0'; ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(-60, -40); ctx.lineTo(-130, -60); ctx.lineTo(-130, -16); ctx.fill(); ctx.globalAlpha = 1; }
   ctx.restore();
   if (b.st === 'honk' || (b.st === 'away' && b.charges % 2 === 1 && b.t > 30)) {   // warning arrow for the lane
@@ -1125,7 +1137,7 @@ function drawScreen() {
 
 // ---------------------------------------------------------------- start
 const CAR_ART = true;    // set to true once car.png and car-wrecked.png are in this folder
-Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png'), loadImg('canmando-punch.png'), loadImg('city-bg.png'), CAR_ART ? loadImg('car.png') : null, CAR_ART ? loadImg('car-wrecked.png') : null]).then(([, heroArt, punchArt, bgArt, carArt, wreckArt]) => {
+Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png'), loadImg('canmando-punch.png'), loadImg('city-bg.png'), CAR_ART ? loadImg('car.png') : null, CAR_ART ? loadImg('car-wrecked.png') : null, loadImg('truck-body.png'), loadImg('truck-wheel.png'), loadImg('truck-claw.png')]).then(([, heroArt, punchArt, bgArt, carArt, wreckArt, truckArt, wheelArt, clawArt]) => {
   buildSprites();
   if (heroArt) { buildHeroFromArt(heroArt); MUZZLE.x = SPR.hero.shoot.tip[0]; MUZZLE.y = SPR.hero.shoot.tip[1]; }
   if (punchArt) buildPunchFromArt(punchArt);
@@ -1134,6 +1146,10 @@ Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png'), loadIm
   // drawn 22% bigger than the art's 64-unit width, smoothly resized once at start
   const CAR_SIZE = 1.22, bigger = (img) => { const c = cnv(Math.round(img.width * CAR_SIZE), Math.round(img.height * CAR_SIZE)), g = c.getContext('2d');
     g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); c.res = img.width / 64; return c; };
+  // the garbage truck boss: Christian's body (384x288), wheel (66x66) and claw (150x50), all 3x detail
+  if (truckArt) { truckArt.res = truckArt.width / 128; OBJ.truck = truckArt; }
+  if (wheelArt) { wheelArt.res = wheelArt.width / 22; OBJ.wheel = wheelArt; }
+  if (clawArt) { clawArt.res = 3; OBJ.claw = clawArt; }
   if (carArt) OBJ.car = bigger(carArt);
   if (wreckArt) OBJ.carWreck = bigger(wreckArt);
   else { const c = cnv(OBJ.car.width, OBJ.car.height), g = c.getContext('2d'); g.filter = 'brightness(0.22) sepia(0.6)'; g.drawImage(OBJ.car, 0, 0); c.res = OBJ.car.res; OBJ.carWreck = c; }
