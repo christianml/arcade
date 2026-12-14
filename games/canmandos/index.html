@@ -797,7 +797,7 @@ function updateStuff() {
   for (const o of pops) o.t++;
   pops = pops.filter((o) => o.t < 50);
   // helicopters fly over now and then
-  if (!heli && Math.random() < 0.003) heli = { x: camX + W + 40, y: rint(14, 40), vx: -rnd(0.8, 1.4) };
+  if (!heli && !BG.res && Math.random() < 0.003) heli = { x: camX + W + 40, y: rint(14, 40), vx: -rnd(0.8, 1.4) };
   if (heli) { heli.x += heli.vx; if (heli.x < camX - 60) heli = null; }
 }
 
