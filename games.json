@@ -14,6 +14,14 @@
       "tagline": "Starter demo. Grab coins, dodge blocks.",
       "path": "games/coin-dash/",
       "color": "#ffcc00"
+    },
+    {
+      "id": "canmandos",
+      "title": "C4 ENERGY CANMANDOS",
+      "tagline": "Level 1: clean up the city. Punch, blast, boom.",
+      "path": "games/canmandos/",
+      "color": "#ffd200",
+      "thumb": "thumb.png"
     }
   ],
   "tools": [
