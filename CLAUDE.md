@@ -50,6 +50,14 @@ score saving and the end-of-game flow. Example: `games/fullcharged/` was
 converted from a phone game (touch → stick and buttons, initials + high
 score table added, game loop driven by `Arcade.loop`).
 
+## Working from several chats
+
+Christian may build different games in different chats at the same time.
+Each chat works only in its own `games/<game-id>/` folder, plus its own
+entry in `games.json`. Don't change `shared/`, `index.html` or `pi/`
+unless he asks for that specifically. Always `git pull --rebase` right
+before pushing so you don't overwrite another chat's work.
+
 ## Before pushing
 
 - Open the menu and the game in a headless browser: no console errors,
