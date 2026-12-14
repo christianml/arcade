@@ -546,7 +546,7 @@ function shotEnemy(e, dmg, dir) {
 function hitProp(q, dmg) {
   if (q.hp <= 0) return; q.hp -= dmg; q.flash = 5;
   if (q.hp > 0) { SFX.clink(); spark(q.x, q.z, 12, 4, ['#fff', '#ccc']); return; }
-  if (q.type === 'car' || q.type === 'barrel') { addScore(q.type === 'car' ? 300 : 50, q.x, q.z); boom(q.x, q.z, q.type === 'car' ? 46 : 32); q.wreck = true; }
+  if (q.type === 'car' || q.type === 'barrel') { addScore(q.type === 'car' ? 300 : 50, q.x, q.z); boom(q.x, q.z, q.type === 'car' ? 54 : 32); q.wreck = true; }
   else { SFX.smash(); addScore(50, q.x, q.z); spark(q.x, q.z, 8, 14, q.type === 'crate' ? ['#9a6a34', '#c89050', '#5a3818'] : ['#8a9098', '#b8c0c8', '#555'], 2.2);
     if (q.type === 'crate' || Math.random() < 0.3) pickups.push({ type: (q.type === 'crate' && Math.random() < 0.55) || p.gren > 4 ? 'c4' : 'gren', x: q.x, z: q.z, h: 8, vh: 2, t: 0 }); }
 }
@@ -560,7 +560,7 @@ function hitBoss(dmg) {
 function melee(x, z, h, face, reach, dmg, knock) {
   let hit = false;
   for (const e of enemies) { const dx = (e.x - x) * face; if (dx > -6 && dx < reach && Math.abs(e.z - z) < 9 && Math.abs(e.h - h) < 24) hit = hitEnemy(e, dmg, knock, face) || hit; }
-  for (const q of props) { const w = q.type === 'car' ? 32 : 8, dx = (q.x - x) * face; if (q.hp > 0 && dx > -w && dx < reach + w && Math.abs(q.z - z) < 10) { hitProp(q, dmg); hit = true; } }
+  for (const q of props) { const w = q.type === 'car' ? 38 : 8, dx = (q.x - x) * face; if (q.hp > 0 && dx > -w && dx < reach + w && Math.abs(q.z - z) < 10) { hitProp(q, dmg); hit = true; } }
   if (boss && boss.hp > 0) { const dx = (boss.x - x) * face; if (dx > -60 && dx < reach + 58 && Math.abs(boss.z - z) < 16) { hitBoss(dmg); hit = true; } }
   if (hit) { SFX.punch(); shake = Math.max(shake, 3); hitStop = 4; combo++; comboT = 90; bestCombo = Math.max(bestCombo, combo); if (combo >= 5 && combo % 5 === 0) addScore(combo * 20, x, z - 40); }
   return hit;
@@ -768,7 +768,7 @@ function updateStuff() {
     for (const e of enemies) if (o.life > 0 && !o.hits.has(e) && Math.abs(e.x - o.x) < 10 && Math.abs(e.z - o.z) < 8 && e.st !== 'down' && e.st !== 'dead' && e.st !== 'getup' && Math.abs(e.h + 26 - o.h) < 26) {
       o.hits.add(e); o.life = 0; shotEnemy(e, o.big ? 0.8 : 0.5, Math.sign(o.vx));
     }
-    for (const q of props) if (o.life > 0 && q.hp > 0 && Math.abs(q.x - o.x) < (q.type === 'car' ? 30 : 7) && Math.abs(q.z - o.z) < 9 && o.h < (q.type === 'car' ? 44 : 30)) { hitProp(q, 0.5); o.life = 0; }
+    for (const q of props) if (o.life > 0 && q.hp > 0 && Math.abs(q.x - o.x) < (q.type === 'car' ? 37 : 7) && Math.abs(q.z - o.z) < 9 && o.h < (q.type === 'car' ? 50 : 30)) { hitProp(q, 0.5); o.life = 0; }
     if (boss && boss.hp > 0 && o.life > 0 && Math.abs(boss.x - o.x) < 58 && Math.abs(boss.z - o.z) < 16) { hitBoss(o.big ? 0.8 : 0.5); o.life = 0; }
     if (o.life <= 0) spark(o.x, o.z, o.h, 4, ['#5ff0ff', '#fff']);
   }
@@ -939,19 +939,19 @@ function drawProp(q) {
   if (q.hp <= 0) {
     if (q.wreck && q.type === 'car') {
       const wk = OBJ.carWreck, r = wk.res || 1;
-      drawShadow(q.x, q.z, 66);
+      drawShadow(q.x, q.z, 80);
       drawSpr(wk, q.x, q.z, 0, 1, { ax: wk.width / r / 2, ay: wk.height / r - (r > 1 ? 0 : 4) });
       q.burnT = (q.burnT || 0) + 1;
       const heat = Math.max(0.35, 1 - q.burnT / 600);           // big blaze that settles into a steady burn
-      drawFlames(q.x - 20, q.z - 18, 16, 22 * heat, q.x * 0.1);          // hood
-      drawFlames(q.x + 3, q.z - 15, 22, 30 * heat, q.x * 0.1 + 2);       // cabin
-      drawFlames(q.x + 24, q.z - 15, 12, 16 * heat, q.x * 0.1 + 4);      // trunk
+      drawFlames(q.x - 24, q.z - 22, 19, 26 * heat, q.x * 0.1);          // hood
+      drawFlames(q.x + 4, q.z - 18, 26, 36 * heat, q.x * 0.1 + 2);       // cabin
+      drawFlames(q.x + 29, q.z - 18, 14, 19 * heat, q.x * 0.1 + 4);      // trunk
       if (gt % 5 === 0 && parts.length < 380) parts.push({ x: q.x + rnd(-24, 24), z: q.z, h: 26 + rnd(0, 10), vx: rnd(-0.15, 0.25), vh: rnd(0.4, 0.7), life: rint(40, 70), col: pick(['#2a2626', '#3a3434', '#4a4444']), s: rint(3, 5), g: -0.004 });
       if (gt % 9 === 0 && parts.length < 380) parts.push({ x: q.x + rnd(-20, 20), z: q.z, h: 20, vx: rnd(-0.4, 0.4), vh: rnd(0.8, 1.6), life: rint(20, 34), col: pick(['#ffd200', '#ff8a00', '#fff6a0']), s: 1, g: -0.01 });
     }
     return;
   }
-  drawShadow(q.x, q.z, q.type === 'car' ? 66 : 18);
+  drawShadow(q.x, q.z, q.type === 'car' ? 80 : 18);
   const r = img.res || 1, ay = r > 1 ? img.height / r : { car: 30, barrel: 19, crate: 17, trash: 17 }[q.type];
   drawSpr(img, q.x + (q.flash > 0 ? (gt % 2 ? 1 : -1) : 0), q.z, 0, 1, { ax: img.width / r / 2, ay, flash: q.flash > 2 });
 }
@@ -1131,8 +1131,11 @@ Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png'), loadIm
   if (punchArt) buildPunchFromArt(punchArt);
   Object.assign(OBJ, { truck: buildTruck(), wheel: buildWheel(), car: buildCar(), barrel: buildBarrel(), crate: buildCrate(), trash: buildTrash(), can: buildCan(), grenade: buildGrenade(), bag: buildBag(), heli: buildHeli() });
   // the car: Christian's art if it's there (192x102 = 3x a 64x34 car), else the code-drawn one
-  if (carArt) { carArt.res = carArt.width / 64; OBJ.car = carArt; }
-  if (wreckArt) { wreckArt.res = wreckArt.width / 64; OBJ.carWreck = wreckArt; }
+  // drawn 22% bigger than the art's 64-unit width, smoothly resized once at start
+  const CAR_SIZE = 1.22, bigger = (img) => { const c = cnv(Math.round(img.width * CAR_SIZE), Math.round(img.height * CAR_SIZE)), g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); c.res = img.width / 64; return c; };
+  if (carArt) OBJ.car = bigger(carArt);
+  if (wreckArt) OBJ.carWreck = bigger(wreckArt);
   else { const c = cnv(OBJ.car.width, OBJ.car.height), g = c.getContext('2d'); g.filter = 'brightness(0.22) sepia(0.6)'; g.drawImage(OBJ.car, 0, 0); c.res = OBJ.car.res; OBJ.carWreck = c; }
   buildBackground();
   if (bgArt) {           // Christian's painted background (city-bg.png, 1600x180) replaces the code-drawn one
