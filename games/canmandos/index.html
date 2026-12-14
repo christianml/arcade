@@ -943,9 +943,9 @@ function drawProp(q) {
       drawSpr(wk, q.x, q.z, 0, 1, { ax: wk.width / r / 2, ay: wk.height / r - (r > 1 ? 0 : 4) });
       q.burnT = (q.burnT || 0) + 1;
       const heat = Math.max(0.35, 1 - q.burnT / 600);           // big blaze that settles into a steady burn
-      drawFlames(q.x - 22, q.z - 14, 18, 22 * heat, q.x * 0.1);
-      drawFlames(q.x + 2, q.z - 20, 22, 30 * heat, q.x * 0.1 + 2);
-      drawFlames(q.x + 24, q.z - 12, 12, 16 * heat, q.x * 0.1 + 4);
+      drawFlames(q.x - 20, q.z - 18, 16, 22 * heat, q.x * 0.1);          // hood
+      drawFlames(q.x + 3, q.z - 15, 22, 30 * heat, q.x * 0.1 + 2);       // cabin
+      drawFlames(q.x + 24, q.z - 15, 12, 16 * heat, q.x * 0.1 + 4);      // trunk
       if (gt % 5 === 0 && parts.length < 380) parts.push({ x: q.x + rnd(-24, 24), z: q.z, h: 26 + rnd(0, 10), vx: rnd(-0.15, 0.25), vh: rnd(0.4, 0.7), life: rint(40, 70), col: pick(['#2a2626', '#3a3434', '#4a4444']), s: rint(3, 5), g: -0.004 });
       if (gt % 9 === 0 && parts.length < 380) parts.push({ x: q.x + rnd(-20, 20), z: q.z, h: 20, vx: rnd(-0.4, 0.4), vh: rnd(0.8, 1.6), life: rint(20, 34), col: pick(['#ffd200', '#ff8a00', '#fff6a0']), s: 1, g: -0.01 });
     }
@@ -1124,7 +1124,7 @@ function drawScreen() {
 }
 
 // ---------------------------------------------------------------- start
-const CAR_ART = false;   // set to true once car.png and car-wrecked.png are in this folder
+const CAR_ART = true;    // set to true once car.png and car-wrecked.png are in this folder
 Promise.all([Arcade.fontReady().catch(() => {}), loadImg('canmando.png'), loadImg('canmando-punch.png'), loadImg('city-bg.png'), CAR_ART ? loadImg('car.png') : null, CAR_ART ? loadImg('car-wrecked.png') : null]).then(([, heroArt, punchArt, bgArt, carArt, wreckArt]) => {
   buildSprites();
   if (heroArt) { buildHeroFromArt(heroArt); MUZZLE.x = SPR.hero.shoot.tip[0]; MUZZLE.y = SPR.hero.shoot.tip[1]; }
