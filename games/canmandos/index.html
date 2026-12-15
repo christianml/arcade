@@ -16,7 +16,7 @@
 
    Controls:  stick = walk (left/right AND up/down the street)
               A = shoot   B = jump   X = punch (3-hit combo, kick in the air)
-              Y = grenade   START/COIN = start   hold START = menu
+              Y = cherry bomb   START/COIN = start   hold START = menu
 
    All art is drawn in code right now (placeholder art). Sprite boxes match
    the sizes in the art spec: characters 80x80, truck 128x96, so real PNGs
@@ -325,7 +325,18 @@ function buildCan() {           // the C4 power-up can, 10x16
   const L = rotCCW(LOGO['7']).slice(2, 21); L.forEach((row, y) => { if (y % 2 === 0) for (let x = 0; x < row.length; x++) if (row[x] === '1') p.put(3 + x, 5 + (y >> 1), C('#111')); });
   return p.canvas();
 }
-function buildGrenade() { const p = new Painter(8, 9); p.ell(4, 5, 3, 3.5, sh3(C('#2a3a1a'), C('#4a6a2a'), C('#7a9a4a'))); p.rect(3, 0, 3, 2, C('#888')); return p.canvas(); }
+function buildGrenade() {     // red cherry bomb with a fuse, drawn at 3x detail (14x14 game units)
+  const c = document.createElement('canvas'); c.width = 42; c.height = 42; const g = c.getContext('2d'); g.scale(1.4, 1.4);
+  g.fillStyle = '#2a0508'; g.beginPath(); g.arc(14, 18, 11.5, 0, 7); g.fill();                 // outline
+  const gr = g.createRadialGradient(10, 14, 1, 14, 18, 11);
+  gr.addColorStop(0, '#ff8a8a'); gr.addColorStop(0.25, '#f0202a'); gr.addColorStop(0.8, '#a00812'); gr.addColorStop(1, '#5a0208');
+  g.fillStyle = gr; g.beginPath(); g.arc(14, 18, 10, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(10, 13, 2.6, 1.6, -0.6, 0, 7); g.fill(); g.globalAlpha = 1;
+  g.fillStyle = '#3a3a3a'; g.fillRect(12, 6, 5, 3); g.fillStyle = '#777'; g.fillRect(13, 6, 3, 1);        // cap
+  g.strokeStyle = '#2a0508'; g.lineWidth = 3.2; g.beginPath(); g.moveTo(14.5, 6); g.quadraticCurveTo(16, 1, 22, 2); g.stroke();
+  g.strokeStyle = '#4a8a2a'; g.lineWidth = 1.6; g.stroke();                                          // green fuse, like a cherry stem
+  c.res = 3; c.fuse = [22, 2]; return c;
+}
 function buildBag() { const p = new Painter(14, 14); p.ell(7, 8, 6, 5.5, sh3(C('#0a0a0a'), C('#26262a'), C('#4a4a52'))); p.rect(6, 1, 3, 3, C('#26262a')); return p.canvas(); }
 function buildHeli() {
   const p = new Painter(34, 14), O = [C('#2a3418'), C('#4a5a2a'), C('#6a7a3a')];
@@ -649,7 +660,7 @@ function updatePlayer() {
   for (const k of pickups) if (k.h <= 0 && Math.abs(k.x - p.x) < 12 && Math.abs(k.z - p.z) < 8 && p.st !== 'down') {
     k.dead = true; SFX.pick();
     if (k.type === 'c4') { p.charge = 600; p.hp = Math.min(16, p.hp + 6); banner = { a: 'FULL CHARGED!', b: '', t: 70 }; addScore(250); }
-    else { p.gren = Math.min(9, p.gren + 2); pop(p.x, p.z - 50, '+2 GRENADES', '#7aff7a'); }
+    else { p.gren = Math.min(9, p.gren + 2); pop(p.x, p.z - 50, '+2 CHERRY BOMBS', '#7aff7a'); }
   }
 }
 // rapid-fire blaster: hold A. FULL CHARGED fires even faster, with a 3-way spread.
@@ -779,8 +790,9 @@ function updateStuff() {
   }
   knives = knives.filter((k) => k.life > 0);
   for (const g of grenades) {
-    g.x += g.vx; g.h += g.vh; g.vh -= 0.2;
-    if (g.h <= 0) { g.dead = true; boom(g.x, g.z, 36); }
+    g.x += g.vx; g.h += g.vh; g.vh -= 0.2; g.spin = (g.spin || 0) + 0.35 * Math.sign(g.vx);
+    if (gt % 2 === 0) spark(g.x, g.z, g.h + 12, 1, ['#fff6a0', '#ffd200', '#ff8a00'], 0.8);   // fizzing fuse
+    if (g.h <= 0) { g.dead = true; boom(g.x, g.z, 36); spark(g.x, g.z, 8, 14, ['#ff2a3a', '#c00818', '#ff8a8a'], 3); }
   }
   grenades = grenades.filter((g) => !g.dead);
   for (const b of bags) {
@@ -999,7 +1011,7 @@ function drawHud() {
   text(ctx, 'CANMANDO', 4, 2, { color: '#ffd200' });
   for (let i = 0; i < 16; i++) { ctx.fillStyle = i < p.hp ? (p.hp <= 4 ? '#ff3a3a' : '#7aff5a') : '#333'; ctx.fillRect(4 + i * 4, 12, 3, 5); }
   for (let i = 0; i < lives - 1 && i < 5; i++) ctx.drawImage(OBJ.can, 72 + i * 9, 3, 7, 11);
-  ctx.drawImage(OBJ.grenade, 74, 11); text(ctx, 'x' + p.gren, 83, 11, { color: '#bfe8a0' });
+  ctx.drawImage(OBJ.grenade, 72, 10, 10, 10); text(ctx, 'x' + p.gren, 83, 11, { color: '#bfe8a0' });
   text(ctx, String(Math.ceil(timer / 60)), W / 2 + 10, 6, { align: 'center', size: 8, color: timer < 30 * 60 ? '#ff5a5a' : '#fff' });
   text(ctx, String(score).padStart(7, '0'), W - 4, 2, { align: 'right', color: '#fff' });
   text(ctx, 'HI ' + Math.max(score, Arcade.scores.best(GAME_ID)), W - 4, 11, { align: 'right', color: '#ffd200' });
@@ -1029,11 +1041,11 @@ function drawWorld() {
   list.sort((a, b) => a[0] - b[0]);
   for (const [, kind, o] of list) {
     if (kind === 0) drawProp(o);
-    else if (kind === 1) { if (o.t > 540 && Math.floor(o.t / 4) % 2) continue; drawShadow(o.x, o.z, 12); drawSpr(o.type === 'c4' ? OBJ.can : OBJ.grenade, o.x, o.z, o.h + Math.round(Math.sin(gt * 0.1) * 1.5) + 1, 1, { ax: 6, ay: 17 }); }
+    else if (kind === 1) { if (o.t > 540 && Math.floor(o.t / 4) % 2) continue; drawShadow(o.x, o.z, 12); drawSpr(o.type === 'c4' ? OBJ.can : OBJ.grenade, o.x, o.z, o.h + Math.round(Math.sin(gt * 0.1) * 1.5) + 1, 1, o.type === 'c4' ? { ax: 6, ay: 17 } : { ax: 7, ay: 14 }); }
     else if (kind === 2) drawEnemy(o);
     else if (kind === 3 && p.st !== 'dead') drawPlayer();
     else if (kind === 4) drawTruck(o);
-    else if (kind === 5) { drawShadow(o.x, o.z, 8); drawSpr(OBJ.grenade, o.x, o.z, o.h, 1, { ax: 4, ay: 8 }); }
+    else if (kind === 5) { drawShadow(o.x, o.z, 8); drawSpr(OBJ.grenade, o.x, o.z, o.h, 1, { ax: 7, ay: 11, rot: o.spin || 0 }); }
     else if (kind === 6) { drawShadow(o.tx, o.tz, 16); drawSpr(OBJ.bag, o.x, o.z, o.h, 1, { ax: 7, ay: 13 }); }
   }
   // blaster bolts
@@ -1082,7 +1094,7 @@ function drawTitle() {
   text(ctx, 'HI ' + Arcade.scores.best(GAME_ID), cx, 112, { align: 'center', color: '#fff', shadow: '#000' });
   if (Math.floor(t / 30) % 2) text(ctx, 'PRESS START', cx, 136, { size: 16, align: 'center', color: '#fff', shadow: '#000' });
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, H - 14, W, 14);
-  text(ctx, 'A SHOOT B JUMP X PUNCH Y GRENADE', W / 2, H - 11, { align: 'center', color: '#bfb8e0' });
+  text(ctx, 'A SHOOT B JUMP X PUNCH Y BOMB', W / 2, H - 11, { align: 'center', color: '#bfb8e0' });
 }
 function drawScores() {
   bgAt(640); ctx.fillStyle = 'rgba(10,6,20,0.7)'; ctx.fillRect(0, 0, W, H);
