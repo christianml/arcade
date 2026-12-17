@@ -24,6 +24,9 @@
    ========================================================================== */
 const GAME_ID = 'canmandos';
 const W = 320, H = 180;
+// Show keyboard keys (Z X C V, arrows, Enter) on screen instead of the cabinet's A B X Y / START.
+// Set to false once the joystick panel is wired up.
+const KEYBOARD = true;
 const SCALE = 3;                       // drawing detail: the canvas is W*SCALE x H*SCALE. Game logic stays in 320x180 units.
 const ctx = Arcade.screen(W * SCALE, H * SCALE);
 // draw an image whose pixel density is img.res (1 = old 320x180 art, 2 = twice as sharp...)
@@ -1092,9 +1095,15 @@ function drawTitle() {
   text(ctx, 'THE ULTIMATE', cx, 82, { align: 'center', color: '#5ff0ff', shadow: '#000' });
   text(ctx, 'CANMANDO', cx, 92, { align: 'center', color: '#5ff0ff', shadow: '#000' });
   text(ctx, 'HI ' + Arcade.scores.best(GAME_ID), cx, 112, { align: 'center', color: '#fff', shadow: '#000' });
-  if (Math.floor(t / 30) % 2) text(ctx, 'PRESS START', cx, 136, { size: 16, align: 'center', color: '#fff', shadow: '#000' });
-  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, H - 14, W, 14);
-  text(ctx, 'A SHOOT B JUMP X PUNCH Y BOMB', W / 2, H - 11, { align: 'center', color: '#bfb8e0' });
+  if (Math.floor(t / 30) % 2) text(ctx, KEYBOARD ? 'PRESS ENTER' : 'PRESS START', cx, 136, { size: 16, align: 'center', color: '#fff', shadow: '#000' });
+  if (KEYBOARD) {
+    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(0, H - 24, W, 24);
+    text(ctx, 'ARROWS MOVE   ENTER START', W / 2, H - 21, { align: 'center', color: '#bfb8e0' });
+    text(ctx, 'Z SHOOT  X JUMP  C PUNCH  V BOMB', W / 2, H - 11, { align: 'center', color: '#bfb8e0' });
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, H - 14, W, 14);
+    text(ctx, 'A SHOOT B JUMP X PUNCH Y BOMB', W / 2, H - 11, { align: 'center', color: '#bfb8e0' });
+  }
 }
 function drawScores() {
   bgAt(640); ctx.fillStyle = 'rgba(10,6,20,0.7)'; ctx.fillRect(0, 0, W, H);
@@ -1130,7 +1139,7 @@ function drawScreen() {
     ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, 0, W, H);
     text(ctx, 'CONTINUE?', W / 2, 50, { size: 24, align: 'center', color: '#ffd200', shadow: '#000' });
     text(ctx, String(Math.max(0, contT)), W / 2, 84, { size: 24, align: 'center', color: '#fff' });
-    text(ctx, 'INSERT COIN OR PRESS START', W / 2, 124, { align: 'center', color: '#fff' });
+    text(ctx, KEYBOARD ? 'PRESS ENTER TO CONTINUE' : 'INSERT COIN OR PRESS START', W / 2, 124, { align: 'center', color: '#fff' });
     text(ctx, 'SCORE STARTS OVER AT 0', W / 2, 140, { align: 'center', color: '#8a84b0' });
   } else if (state === 'end') {
     ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(0, 0, W, H);
